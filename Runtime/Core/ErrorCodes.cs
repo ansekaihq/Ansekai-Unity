@@ -9,6 +9,7 @@ namespace ansekai
         public const string kEmailTaken = "email_taken";
         public const string kPathNotFound = "path_not_found";
         public const string kKeyExists = "key_exists";
+        public const string kFileNotFound = "file_not_found";
         public const string kSdkOff = "sdk_off";
         public const string kRateLimited = "rate_limited";
         public const string kServerError = "server_error";

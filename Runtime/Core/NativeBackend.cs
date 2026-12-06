@@ -8,7 +8,7 @@ namespace ansekai
     internal sealed class NativeBackend : IBackend
     {
         // Native code gets a number and gives it back, the callback of the game stays here: native code never holds a managed object
-        static readonly Dictionary<long, Action<AnsekaiResult>> pending_ = new Dictionary<long, Action<AnsekaiResult>>();
+        static readonly Dictionary<long, Pending> pending_ = new Dictionary<long, Pending>();
         static readonly object lock_ = new object();
         static long next_token_;
         static readonly Dictionary<long, Action<SessionChange>> session_listeners_ = new Dictionary<long, Action<SessionChange>>();
@@ -69,30 +69,26 @@ namespace ansekai
             return native_version();
         }
 
-        public ulong call(string method, string params_json, Action<AnsekaiResult> done)
+        // What a call waits for: the callback of the game, and whether the answer is bytes that must be copied out whole
+        sealed class Pending
+        {
+            public Action<AnsekaiResult> done;
+            public bool bytes;
+        }
+
+        // Register the callback of the game under a token, start the call with the token, and when it can't start give the game its failure in the next poll
+        ulong begin(Action<AnsekaiResult> done, bool bytes, Func<IntPtr, ulong> start)
         {
             long token;
 
             lock (lock_)
             {
                 token = ++next_token_;
-                pending_[token] = done;
+                pending_[token] = new Pending { done = done, bytes = bytes };
                 tokens_.Add(token);
             }
 
-            IntPtr name = Utf8.alloc(method);
-            IntPtr parameters = Utf8.alloc(params_json);
-            ulong request;
-
-            try
-            {
-                request = Native.ansekai_call(client_, name, parameters, callback_, (IntPtr)token);
-            }
-            finally
-            {
-                Utf8.free(name);
-                Utf8.free(parameters);
-            }
+            ulong request = start((IntPtr)token);
 
             if (request == 0)
             {
@@ -105,6 +101,58 @@ namespace ansekai
             }
 
             return request;
+        }
+
+        public ulong call(string method, string params_json, Action<AnsekaiResult> done)
+        {
+            return with_text(method, params_json, (name, parameters) => begin(done, false, user => Native.ansekai_call(client_, name, parameters, callback_, user)));
+        }
+
+        public ulong upload(byte[] data, string options_json, Action<AnsekaiResult> done)
+        {
+            return with_text(options_json, null, (options, unused) => begin(done, false, user => Native.ansekai_upload(client_, data, (UIntPtr)(ulong)data.Length, options, callback_, user)));
+        }
+
+        public ulong upload_file(string path, string options_json, Action<AnsekaiResult> done)
+        {
+            return with_text(path, options_json, (file, options) => begin(done, false, user => Native.ansekai_upload_file(client_, file, options, callback_, user)));
+        }
+
+        public ulong download(string file_id, ulong offset, ulong length, Action<AnsekaiResult> done)
+        {
+            return with_text(file_id, null, (id, unused) => begin(done, true, user => Native.ansekai_download(client_, id, offset, length, callback_, user)));
+        }
+
+        public ulong download_file(string file_id, string path, Action<AnsekaiResult> done)
+        {
+            return with_text(file_id, path, (id, file) => begin(done, false, user => Native.ansekai_download_file(client_, id, file, callback_, user)));
+        }
+
+        public bool transfer_progress(ulong request, out ulong done, out ulong total)
+        {
+            return Native.ansekai_transfer_progress(client_, request, out done, out total) != 0;
+        }
+
+        public void cancel_transfer(ulong request)
+        {
+            Native.ansekai_cancel_transfer(client_, request);
+        }
+
+        // Two texts for the native side, freed when the call returned: the SDK copies what it keeps
+        static ulong with_text(string first, string second, Func<IntPtr, IntPtr, ulong> start)
+        {
+            IntPtr a = Utf8.alloc(first);
+            IntPtr b = Utf8.alloc(second);
+
+            try
+            {
+                return start(a, b);
+            }
+            finally
+            {
+                Utf8.free(a);
+                Utf8.free(b);
+            }
         }
 
         public void cancel(ulong request)
@@ -340,11 +388,11 @@ namespace ansekai
         static void on_result(IntPtr user, IntPtr result)
         {
             long token = (long)user;
-            Action<AnsekaiResult> done;
+            Pending pending;
 
             lock (lock_)
             {
-                if (!pending_.TryGetValue(token, out done))
+                if (!pending_.TryGetValue(token, out pending))
                 {
                     return;
                 }
@@ -353,10 +401,18 @@ namespace ansekai
             }
 
             var native = Marshal.PtrToStructure<Native.Result>(result);
+            int size = (int)(ulong)native.body_size;
+            byte[] bytes = null;
 
-            // Every string is valid until this callback returns, so they are copied here
-            run(done, new AnsekaiResult(native.request, native.status, Utf8.read(native.error), native.retry_after,
-                                        Utf8.read(native.body, (int)(ulong)native.body_size) ?? "null", Utf8.read(native.protocol) ?? ""));
+            // Every string and every byte is valid until this callback returns, so they are copied here
+            if (pending.bytes && native.body != IntPtr.Zero)
+            {
+                bytes = new byte[size];
+                Marshal.Copy(native.body, bytes, 0, size);
+            }
+
+            run(pending.done, new AnsekaiResult(native.request, native.status, Utf8.read(native.error), native.retry_after,
+                                                pending.bytes ? "null" : Utf8.read(native.body, size) ?? "null", Utf8.read(native.protocol) ?? "", bytes));
         }
     }
 }

@@ -20,6 +20,7 @@ namespace ansekai
             realtime = new Realtime(backend_);
             cache = new Cache(backend_);
             plugins = new Plugins(backend_);
+            storage = new Storage(backend_);
             backend_.set_session_listener(auth.raise);
         }
 
@@ -37,6 +38,9 @@ namespace ansekai
 
         // Code of the game that runs on the server
         public Plugins plugins { get; }
+
+        // Files of the signed in player
+        public Storage storage { get; }
 
         // The version of the SDK inside, like "1.0.2"
         public string version => backend_.version();

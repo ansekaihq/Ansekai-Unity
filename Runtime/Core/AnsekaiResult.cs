@@ -21,8 +21,12 @@ namespace ansekai
         // The connection the module asks for, like "websocket", empty when this one is right
         public readonly string protocol;
 
-        public AnsekaiResult(ulong request, int status, string error, int retry_after, string body, string protocol)
+        // The bytes of the answer, only for a download that reads a file into memory, null for every other call
+        public readonly byte[] body_bytes;
+
+        public AnsekaiResult(ulong request, int status, string error, int retry_after, string body, string protocol, byte[] body_bytes = null)
         {
+            this.body_bytes = body_bytes;
             this.request = request;
             this.status = status;
             this.error = error;

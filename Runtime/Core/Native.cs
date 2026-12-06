@@ -101,5 +101,23 @@ namespace ansekai
 
         [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
         public static extern void ansekai_unsubscribe(IntPtr client, ulong subscription);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_upload(IntPtr client, byte[] data, UIntPtr size, IntPtr options, ResultCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_upload_file(IntPtr client, IntPtr path, IntPtr options, ResultCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_download(IntPtr client, IntPtr file_id, ulong offset, ulong length, ResultCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_download_file(IntPtr client, IntPtr file_id, IntPtr path, ResultCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int ansekai_transfer_progress(IntPtr client, ulong request, out ulong done, out ulong total);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ansekai_cancel_transfer(IntPtr client, ulong request);
     }
 }

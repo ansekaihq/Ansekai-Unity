@@ -26,6 +26,20 @@ namespace ansekai
         // The signed in player as JSON without asking the server, null when nobody is
         string player_json();
 
+        // Files of Storage. The bytes of an upload are copied before it returns; a download into memory gives them as body_bytes of the result
+        ulong upload(byte[] data, string options_json, Action<AnsekaiResult> done);
+
+        ulong upload_file(string path, string options_json, Action<AnsekaiResult> done);
+
+        ulong download(string file_id, ulong offset, ulong length, Action<AnsekaiResult> done);
+
+        ulong download_file(string file_id, string path, Action<AnsekaiResult> done);
+
+        // True while the transfer runs, done and total are bytes, total is 0 while it isn't known
+        bool transfer_progress(ulong request, out ulong done, out ulong total);
+
+        void cancel_transfer(ulong request);
+
         // Hear a path of the Realtime Database through poll, it returns the subscription id or 0
         ulong subscribe(string path, Action<RealtimeChange> listener);
 

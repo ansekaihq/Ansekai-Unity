@@ -18,8 +18,8 @@ namespace ansekai
 
         public string error => result.error;
 
-        // A key or a path that isn't there: not a failure of the call, the game asked for something missing
-        public bool not_found => result.error == ErrorCodes.kKeyNotFound || result.error == ErrorCodes.kPathNotFound;
+        // A key, a path or a file that isn't there: not a failure of the call, the game asked for something missing
+        public bool not_found => result.error == ErrorCodes.kKeyNotFound || result.error == ErrorCodes.kPathNotFound || result.error == ErrorCodes.kFileNotFound;
     }
 
     // What every module does with a call: send it, read the answer into its type, give the game a Reply
