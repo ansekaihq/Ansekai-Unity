@@ -11,13 +11,16 @@ namespace ansekai
         static readonly Dictionary<long, Action<AnsekaiResult>> pending_ = new Dictionary<long, Action<AnsekaiResult>>();
         static readonly object lock_ = new object();
         static long next_token_;
+        static readonly Dictionary<long, Action<SessionChange>> session_listeners_ = new Dictionary<long, Action<SessionChange>>();
 
         // Kept in a field so the garbage collector never frees the delegate native code calls
         static readonly Native.ResultCallback callback_ = on_result;
+        static readonly Native.SessionCallback session_callback_ = on_session;
 
         readonly HashSet<long> tokens_ = new HashSet<long>();
         readonly List<Action<AnsekaiResult>> not_started_ = new List<Action<AnsekaiResult>>();
         IntPtr client_;
+        long session_token_;
 
         public NativeBackend(AnsekaiOptions options, string sdk)
         {
@@ -138,6 +141,50 @@ namespace ansekai
             }
         }
 
+        public void set_session_listener(Action<SessionChange> listener)
+        {
+            lock (lock_)
+            {
+                if (session_token_ != 0)
+                {
+                    session_listeners_.Remove(session_token_);
+                    session_token_ = 0;
+                }
+
+                if (listener != null)
+                {
+                    session_token_ = ++next_token_;
+                    session_listeners_[session_token_] = listener;
+                }
+            }
+
+            Native.ansekai_on_session(client_, listener == null ? null : session_callback_, (IntPtr)session_token_);
+        }
+
+        public string player_json()
+        {
+            // The size the whole text needs, with its zero, 0 when nobody is signed in
+            long size = (long)(ulong)Native.ansekai_player(client_, IntPtr.Zero, UIntPtr.Zero);
+
+            if (size == 0)
+            {
+                return null;
+            }
+
+            IntPtr buffer = Marshal.AllocCoTaskMem((int)size);
+
+            try
+            {
+                Native.ansekai_player(client_, buffer, (UIntPtr)(ulong)size);
+
+                return Utf8.read(buffer);
+            }
+            finally
+            {
+                Marshal.FreeCoTaskMem(buffer);
+            }
+        }
+
         public void Dispose()
         {
             if (client_ == IntPtr.Zero)
@@ -158,6 +205,8 @@ namespace ansekai
 
                 tokens_.Clear();
                 not_started_.Clear();
+                session_listeners_.Remove(session_token_);
+                session_token_ = 0;
             }
         }
 
@@ -167,6 +216,32 @@ namespace ansekai
             try
             {
                 done(result);
+            }
+            catch (Exception error)
+            {
+                AnsekaiLog.on_error("a callback of Ansekai threw: " + error);
+            }
+        }
+
+        [MonoPInvokeCallback(typeof(Native.SessionCallback))]
+        static void on_session(IntPtr user, IntPtr change)
+        {
+            Action<SessionChange> listener;
+
+            lock (lock_)
+            {
+                if (!session_listeners_.TryGetValue((long)user, out listener))
+                {
+                    return;
+                }
+            }
+
+            var native = Marshal.PtrToStructure<Native.SessionChange>(change);
+            var player = Utf8.read(native.player);
+
+            try
+            {
+                listener(new SessionChange((SessionReason)native.reason, player == null ? null : Player.from_json(JsonValue.try_parse(player)), Utf8.read(native.error)));
             }
             catch (Exception error)
             {

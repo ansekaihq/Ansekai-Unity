@@ -8,7 +8,7 @@ The Ansekai SDK for Unity 2021.3 and newer. It wraps the native SDK ([Ansekai-Na
 | --- | --- | --- |
 | 0 | Package and test setup | done |
 | 1 | Client, calls and the driver component | done |
-| 2 | Auth, guests and the session | |
+| 2 | Auth, guests and the session | done |
 | 3 | Data, Realtime Database, Cache and Plugins | |
 | 4 | Storage | |
 | 5 | Rooms and Timeline | |

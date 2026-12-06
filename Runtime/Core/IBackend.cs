@@ -19,5 +19,11 @@ namespace ansekai
 
         // The connection the calls of a module use now
         string protocol(string module);
+
+        // Hear every change of the signed in player through poll, one listener at a time, null stops it
+        void set_session_listener(Action<SessionChange> listener);
+
+        // The signed in player as JSON without asking the server, null when nobody is
+        string player_json();
     }
 }

@@ -15,7 +15,12 @@ namespace ansekai
             }
 
             backend_ = new NativeBackend(options, SdkInfo.kName);
+            auth = new Auth(backend_);
+            backend_.set_session_listener(auth.raise);
         }
+
+        // Accounts and guests
+        public Auth auth { get; }
 
         // The version of the SDK inside, like "1.0.2"
         public string version => backend_.version();

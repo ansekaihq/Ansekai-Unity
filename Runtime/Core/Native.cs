@@ -39,8 +39,19 @@ namespace ansekai
             public UIntPtr body_size;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SessionChange
+        {
+            public int reason;
+            public IntPtr player;
+            public IntPtr error;
+        }
+
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void ResultCallback(IntPtr user, IntPtr result);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void SessionCallback(IntPtr user, IntPtr change);
 
         [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr ansekai_version();
@@ -65,5 +76,11 @@ namespace ansekai
 
         [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr ansekai_protocol(IntPtr client, IntPtr module);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ansekai_on_session(IntPtr client, SessionCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern UIntPtr ansekai_player(IntPtr client, IntPtr buffer, UIntPtr size);
     }
 }
