@@ -21,6 +21,7 @@ namespace ansekai
             cache = new Cache(backend_);
             plugins = new Plugins(backend_);
             storage = new Storage(backend_);
+            rooms = new Rooms(backend_);
             backend_.set_session_listener(auth.raise);
         }
 
@@ -41,6 +42,9 @@ namespace ansekai
 
         // Files of the signed in player
         public Storage storage { get; }
+
+        // Matches, lobbies and worlds that code of the game runs on a server
+        public Rooms rooms { get; }
 
         // The version of the SDK inside, like "1.0.2"
         public string version => backend_.version();

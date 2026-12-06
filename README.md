@@ -11,7 +11,7 @@ The Ansekai SDK for Unity 2021.3 and newer. It wraps the native SDK ([Ansekai-Na
 | 2 | Auth, guests and the session | done |
 | 3 | Data, Realtime Database, Cache and Plugins | done |
 | 4 | Storage | done |
-| 5 | Rooms and Timeline | |
+| 5 | Rooms and Timeline | done |
 | 6 | Native libraries for every platform | |
 | 7 | WebGL | |
 | 8 | Async calls, sample, docs and the first release | |

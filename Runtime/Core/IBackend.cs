@@ -40,6 +40,31 @@ namespace ansekai
 
         void cancel_transfer(ulong request);
 
+        // Rooms. match waits in line, the answer holds the room; every event of a joined room goes to its listener through poll
+        ulong match(string template_name, string region, Action<AnsekaiResult> done);
+
+        void cancel_match();
+
+        void set_assigned_listener(Action<string> listener);
+
+        ulong join(string room_id, bool binary, Action<RoomEvent> listener);
+
+        ulong room_send(ulong room, string message_json, Action<AnsekaiResult> done);
+
+        bool room_input(ulong room, string message_json);
+
+        void room_leave(ulong room);
+
+        string room_protocol(ulong room);
+
+        double room_time(ulong room);
+
+        double room_ping(ulong room);
+
+        double room_render_time(ulong room, double delay);
+
+        string room_state_json(ulong room);
+
         // Hear a path of the Realtime Database through poll, it returns the subscription id or 0
         ulong subscribe(string path, Action<RealtimeChange> listener);
 

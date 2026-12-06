@@ -57,6 +57,21 @@ namespace ansekai
             public long revision;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RoomEventData
+        {
+            public ulong room;
+            public int type;
+            public IntPtr data;
+            public IntPtr error;
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void RoomCallback(IntPtr user, IntPtr room_event);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void AssignedCallback(IntPtr user, IntPtr room);
+
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void ChangeCallback(IntPtr user, IntPtr change);
 
@@ -119,5 +134,41 @@ namespace ansekai
 
         [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
         public static extern void ansekai_cancel_transfer(IntPtr client, ulong request);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_match(IntPtr client, IntPtr template_name, IntPtr region, ResultCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ansekai_cancel_match(IntPtr client);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ansekai_on_assigned(IntPtr client, AssignedCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_join(IntPtr client, IntPtr room_id, int binary, RoomCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_room_send(IntPtr client, ulong room, IntPtr message, ResultCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int ansekai_room_input(IntPtr client, ulong room, IntPtr message);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ansekai_room_leave(IntPtr client, ulong room);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr ansekai_room_protocol(IntPtr client, ulong room);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double ansekai_room_time(IntPtr client, ulong room);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double ansekai_room_ping(IntPtr client, ulong room);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern double ansekai_room_render_time(IntPtr client, ulong room, double delay);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern UIntPtr ansekai_room_state(IntPtr client, ulong room, IntPtr buffer, UIntPtr size);
     }
 }

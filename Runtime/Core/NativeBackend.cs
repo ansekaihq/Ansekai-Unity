@@ -13,14 +13,20 @@ namespace ansekai
         static long next_token_;
         static readonly Dictionary<long, Action<SessionChange>> session_listeners_ = new Dictionary<long, Action<SessionChange>>();
         static readonly Dictionary<long, Action<RealtimeChange>> change_listeners_ = new Dictionary<long, Action<RealtimeChange>>();
+        static readonly Dictionary<long, Action<RoomEvent>> room_listeners_ = new Dictionary<long, Action<RoomEvent>>();
+        static readonly Dictionary<long, Action<string>> assigned_listeners_ = new Dictionary<long, Action<string>>();
 
         // Kept in a field so the garbage collector never frees the delegate native code calls
         static readonly Native.ResultCallback callback_ = on_result;
         static readonly Native.SessionCallback session_callback_ = on_session;
         static readonly Native.ChangeCallback change_callback_ = on_change;
+        static readonly Native.RoomCallback room_callback_ = on_room_event;
+        static readonly Native.AssignedCallback assigned_callback_ = on_assigned;
 
         readonly HashSet<long> tokens_ = new HashSet<long>();
         readonly Dictionary<ulong, long> subscriptions_ = new Dictionary<ulong, long>();
+        readonly Dictionary<ulong, long> rooms_ = new Dictionary<ulong, long>();
+        long assigned_token_;
         readonly List<Action<AnsekaiResult>> not_started_ = new List<Action<AnsekaiResult>>();
         IntPtr client_;
         long session_token_;
@@ -192,6 +198,140 @@ namespace ansekai
             }
         }
 
+        public ulong match(string template_name, string region, Action<AnsekaiResult> done)
+        {
+            return with_text(template_name, region, (name, where) => begin(done, false, user => Native.ansekai_match(client_, name, where, callback_, user)));
+        }
+
+        public void cancel_match()
+        {
+            Native.ansekai_cancel_match(client_);
+        }
+
+        public void set_assigned_listener(Action<string> listener)
+        {
+            lock (lock_)
+            {
+                if (assigned_token_ != 0)
+                {
+                    assigned_listeners_.Remove(assigned_token_);
+                    assigned_token_ = 0;
+                }
+
+                if (listener != null)
+                {
+                    assigned_token_ = ++next_token_;
+                    assigned_listeners_[assigned_token_] = listener;
+                }
+            }
+
+            Native.ansekai_on_assigned(client_, listener == null ? null : assigned_callback_, (IntPtr)assigned_token_);
+        }
+
+        public ulong join(string room_id, bool binary, Action<RoomEvent> listener)
+        {
+            long token;
+
+            lock (lock_)
+            {
+                token = ++next_token_;
+                room_listeners_[token] = listener;
+            }
+
+            IntPtr id = Utf8.alloc(room_id);
+            ulong handle;
+
+            try
+            {
+                handle = Native.ansekai_join(client_, id, binary ? 1 : 0, room_callback_, (IntPtr)token);
+            }
+            finally
+            {
+                Utf8.free(id);
+            }
+
+            lock (lock_)
+            {
+                if (handle == 0)
+                {
+                    room_listeners_.Remove(token);
+                }
+                else
+                {
+                    rooms_[handle] = token;
+                }
+            }
+
+            return handle;
+        }
+
+        public ulong room_send(ulong room, string message_json, Action<AnsekaiResult> done)
+        {
+            return with_text(message_json, null, (message, unused) => begin(done, false, user => Native.ansekai_room_send(client_, room, message, callback_, user)));
+        }
+
+        public bool room_input(ulong room, string message_json)
+        {
+            return with_text(message_json, null, (message, unused) => (ulong)Native.ansekai_room_input(client_, room, message)) != 0;
+        }
+
+        public void room_leave(ulong room)
+        {
+            lock (lock_)
+            {
+                if (rooms_.TryGetValue(room, out long token))
+                {
+                    room_listeners_.Remove(token);
+                    rooms_.Remove(room);
+                }
+            }
+
+            Native.ansekai_room_leave(client_, room);
+        }
+
+        public string room_protocol(ulong room)
+        {
+            return Utf8.read(Native.ansekai_room_protocol(client_, room));
+        }
+
+        public double room_time(ulong room)
+        {
+            return Native.ansekai_room_time(client_, room);
+        }
+
+        public double room_ping(ulong room)
+        {
+            return Native.ansekai_room_ping(client_, room);
+        }
+
+        public double room_render_time(ulong room, double delay)
+        {
+            return Native.ansekai_room_render_time(client_, room, delay);
+        }
+
+        public string room_state_json(ulong room)
+        {
+            long size = (long)(ulong)Native.ansekai_room_state(client_, room, IntPtr.Zero, UIntPtr.Zero);
+
+            if (size == 0)
+            {
+                return null;
+            }
+
+            IntPtr buffer = Marshal.AllocCoTaskMem((int)size);
+
+            try
+            {
+                Native.ansekai_room_state(client_, room, buffer, (UIntPtr)(ulong)size);
+
+                return Utf8.read(buffer);
+            }
+            finally
+            {
+                Marshal.FreeCoTaskMem(buffer);
+            }
+        }
+
         public ulong subscribe(string path, Action<RealtimeChange> listener)
         {
             long token;
@@ -316,6 +456,15 @@ namespace ansekai
                 }
 
                 subscriptions_.Clear();
+
+                foreach (long token in rooms_.Values)
+                {
+                    room_listeners_.Remove(token);
+                }
+
+                rooms_.Clear();
+                assigned_listeners_.Remove(assigned_token_);
+                assigned_token_ = 0;
             }
         }
 
@@ -325,6 +474,56 @@ namespace ansekai
             try
             {
                 done(result);
+            }
+            catch (Exception error)
+            {
+                AnsekaiLog.on_error("a callback of Ansekai threw: " + error);
+            }
+        }
+
+        [MonoPInvokeCallback(typeof(Native.RoomCallback))]
+        static void on_room_event(IntPtr user, IntPtr room_event)
+        {
+            Action<RoomEvent> listener;
+
+            lock (lock_)
+            {
+                if (!room_listeners_.TryGetValue((long)user, out listener))
+                {
+                    return;
+                }
+            }
+
+            var native = Marshal.PtrToStructure<Native.RoomEventData>(room_event);
+
+            try
+            {
+                listener(new RoomEvent(native.room, (RoomEventType)native.type, JsonValue.try_parse(Utf8.read(native.data) ?? "null") ?? JsonValue.kNull, Utf8.read(native.error)));
+            }
+            catch (Exception error)
+            {
+                AnsekaiLog.on_error("a callback of Ansekai threw: " + error);
+            }
+        }
+
+        [MonoPInvokeCallback(typeof(Native.AssignedCallback))]
+        static void on_assigned(IntPtr user, IntPtr room)
+        {
+            Action<string> listener;
+
+            lock (lock_)
+            {
+                if (!assigned_listeners_.TryGetValue((long)user, out listener))
+                {
+                    return;
+                }
+            }
+
+            string json = Utf8.read(room);
+
+            try
+            {
+                listener(json);
             }
             catch (Exception error)
             {

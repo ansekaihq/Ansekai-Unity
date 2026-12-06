@@ -66,6 +66,9 @@ namespace ansekai
 
         public static JsonValue of(bool flag) => new JsonValue(flag);
 
+        // A vector as the server reads it: {"$v": [x, y, z]}
+        public static JsonValue of(Vec3 vector) => make_object().set("$v", make_array().add(of(vector.x)).add(of(vector.y)).add(of(vector.z)));
+
         public static JsonValue make_array() => new JsonValue(new List<JsonValue>());
 
         public static JsonValue make_object() => new JsonValue(new List<KeyValuePair<string, JsonValue>>());
@@ -169,6 +172,35 @@ namespace ansekai
         public long as_long(long fallback = 0) => kind == JsonKind.Number ? (long)number_ : fallback;
 
         public bool as_bool(bool fallback = false) => kind == JsonKind.Bool ? flag_ : fallback;
+
+        // The vector in this value, in the form {"$v": [x, y, z]} or {"x", "y", "z"} as a message of a room brings it, false when it holds none
+        public bool try_vec3(out Vec3 vector)
+        {
+            vector = default;
+
+            if (kind != JsonKind.Object)
+            {
+                return false;
+            }
+
+            var list = get("$v");
+
+            if (list.kind == JsonKind.Array && list.count == 3)
+            {
+                vector = new Vec3((float)list[0].as_number(), (float)list[1].as_number(), (float)list[2].as_number());
+
+                return true;
+            }
+
+            if (get("x").kind == JsonKind.Number && get("y").kind == JsonKind.Number && get("z").kind == JsonKind.Number)
+            {
+                vector = new Vec3((float)get("x").as_number(), (float)get("y").as_number(), (float)get("z").as_number());
+
+                return true;
+            }
+
+            return false;
+        }
 
         public static JsonValue parse(string json)
         {

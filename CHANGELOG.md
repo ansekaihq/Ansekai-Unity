@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Rooms: `client.rooms` with `match`, `cancel_match`, `on_assigned`, `current`, `create`, `list`, `regions` and `join`; a `Room` with events, `send`, `input`, `leave`, `state`, `time`, `ping` and `render_time`, in binary or JSON.
+- `Timeline`, plain C# that matches the native one, `Vec3` and the vector in JSON, and the Unity side of it in `AnsekaiUnityExtensions`.
 - Storage: `client.storage` uploads and downloads bytes or files of the disk, with a range, a replace that keeps the id, `progress` and `cancel` for a transfer, and `info`, `list`, `update`, `move`, `delete` and `url`.
 - Data, Cache, Plugins and the Realtime Database: `client.data`, `client.cache`, `client.plugins` and `client.realtime`, with `subscribe` for the changes of a path. Every call ends with a `Reply<T>`.
 - Auth: `register`, `login`, `guest`, `upgrade`, `logout` and `me`, the signed in `player`, `on_session` for every change of it, and the session kept on the device.
