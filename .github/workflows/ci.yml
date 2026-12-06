@@ -44,6 +44,7 @@ jobs:
         run: dotnet build Tests~/Core.WebGL
 
       - name: Test
+        run: dotnet test Tests~/Core.Tests
         env:
           ANSEKAI_LIB: ${{ github.workspace }}/native/build/libansekai.so
 
