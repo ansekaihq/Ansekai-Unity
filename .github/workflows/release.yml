@@ -56,17 +56,20 @@ jobs:
         env:
           ANSEKAI_LIB: ${{ github.workspace }}/Runtime/Plugins/Linux/x86_64/libansekai.so
 
+      # The tarball is written outside of the folder it holds, tar can't read a folder that grows while it reads
       - name: Make the tarball
         run: |
           version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          tarball="$RUNNER_TEMP/dev.ansekai.sdk-$version.tgz"
           tar --exclude='./.git' --exclude='./.github' --exclude='./Tests~' --exclude='./tools~' --exclude='./WebGL~' --exclude='./native' --exclude='./natives' \
-              --transform 's,^\./,package/,' -czf "dev.ansekai.sdk-$version.tgz" .
-          tar -tzf "dev.ansekai.sdk-$version.tgz" | grep -E "package.json$|Plugins/.*\.(so|dll|dylib|a)$"
+              --transform 's,^\./,package/,' -czf "$tarball" .
+          echo "TARBALL=$tarball" >> "$GITHUB_ENV"
+          tar -tzf "$tarball" | grep -E "package.json$|Plugins/.*\.(so|dll|dylib|a|jslib)$"
 
       - uses: actions/upload-artifact@v4
         with:
           name: package
-          path: dev.ansekai.sdk-*.tgz
+          path: ${{ env.TARBALL }}
 
       # The tag a project installs from: the tree of the release with the libraries in it, which main never holds
       - name: Publish
@@ -79,5 +82,5 @@ jobs:
           git commit -m "chore: put the libraries of Ansekai Native $NATIVE_TAG in the package of $version"
           git tag "upm/v$version"
           git push origin "upm/v$version"
-          gh release create "$GITHUB_REF_NAME" "dev.ansekai.sdk-$version.tgz" --title "Ansekai for Unity $version" \
+          gh release create "$GITHUB_REF_NAME" "$TARBALL" --title "Ansekai for Unity $version" \
             --notes "The package made with the libraries of Ansekai Native $NATIVE_TAG. Install from git: \`https://github.com/ansekaihq/Ansekai-Unity.git#upm/v$version\`"
