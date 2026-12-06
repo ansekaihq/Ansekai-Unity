@@ -59,7 +59,7 @@ jobs:
       - name: Make the tarball
         run: |
           version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
-          tar --exclude='./.git' --exclude='./.github' --exclude='./Tests~' --exclude='./tools~' --exclude='./native' --exclude='./natives' \
+          tar --exclude='./.git' --exclude='./.github' --exclude='./Tests~' --exclude='./tools~' --exclude='./WebGL~' --exclude='./native' --exclude='./natives' \
               --transform 's,^\./,package/,' -czf "dev.ansekai.sdk-$version.tgz" .
           tar -tzf "dev.ansekai.sdk-$version.tgz" | grep -E "package.json$|Plugins/.*\.(so|dll|dylib|a)$"
 

@@ -5,5 +5,9 @@ build/
 .vs/
 native/
 
-# The native libraries are put here by a release of the package, tools~/assemble.py
-Runtime/Plugins/
+# The native libraries are put here by a release of the package, tools~/assemble.py, the jslib of WebGL is made by WebGL~/build.mjs and kept
+Runtime/Plugins/**/*.so
+Runtime/Plugins/**/*.dll
+Runtime/Plugins/**/*.dylib
+Runtime/Plugins/**/*.a
+WebGL~/node_modules/

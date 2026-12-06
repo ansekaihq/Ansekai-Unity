@@ -1,0 +1,16 @@
+{
+  "name": "ansekai-unity-webgl-bridge",
+  "private": true,
+  "type": "module",
+  "description": "The bridge that lets a WebGL build of Unity use the Web SDK, built into Runtime/Plugins/WebGL/ansekai.jslib",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@ansekai/web": "1.0.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.4"
+  }
+}

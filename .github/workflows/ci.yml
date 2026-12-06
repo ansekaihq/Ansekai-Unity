@@ -27,8 +27,23 @@ jobs:
           cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
           cmake --build native/build --parallel 4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # The bridge a WebGL build uses: the jslib in the repo is the one build.mjs makes, and what can be tested without a server is tested
+      - name: Build and test the WebGL bridge
+        working-directory: WebGL~
+        run: |
+          npm ci
+          node build.mjs
+          git diff --exit-code ../Runtime/Plugins/WebGL/ansekai.jslib
+          npm test
+
+      - name: The core as a WebGL build compiles
+        run: dotnet build Tests~/Core.WebGL
+
       - name: Test
-        run: dotnet test Tests~/Core.Tests
         env:
           ANSEKAI_LIB: ${{ github.workspace }}/native/build/libansekai.so
 

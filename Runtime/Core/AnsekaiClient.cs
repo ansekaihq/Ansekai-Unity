@@ -7,14 +7,14 @@ namespace ansekai
     {
         readonly IBackend backend_;
 
-        public AnsekaiClient(AnsekaiOptions options)
+        public AnsekaiClient(AnsekaiOptions options) : this(make_backend(options))
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+        }
 
-            backend_ = new NativeBackend(options, SdkInfo.kName);
+        // A road of its own, the tests of the package give one that goes through a host process
+        internal AnsekaiClient(IBackend backend)
+        {
+            backend_ = backend;
             auth = new Auth(backend_);
             data = new Data(backend_);
             realtime = new Realtime(backend_);
@@ -23,6 +23,21 @@ namespace ansekai
             storage = new Storage(backend_);
             rooms = new Rooms(backend_);
             backend_.set_session_listener(auth.raise);
+        }
+
+        // A browser has no native library, the Web SDK behind a bridge of JavaScript does the work there
+        static IBackend make_backend(AnsekaiOptions options)
+        {
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return new WebGLBackend(new JsBridge(), options);
+#else
+            return new NativeBackend(options, SdkInfo.kName);
+#endif
         }
 
         // Accounts and guests

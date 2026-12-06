@@ -1,3 +1,5 @@
+// A WebGL build has no native library, the Web SDK behind WebGLBackend takes its place
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
 using System;
 using System.Runtime.InteropServices;
 
@@ -172,3 +174,4 @@ namespace ansekai
         public static extern UIntPtr ansekai_room_state(IntPtr client, ulong room, IntPtr buffer, UIntPtr size);
     }
 }
+#endif

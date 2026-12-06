@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- WebGL: a build runs the Web SDK behind `ansekai.jslib`, with the same C# API; `WebGLBackend` polls the bridge like the native road polls the SDK.
 - Packaging: `tools~/assemble.py` puts the native libraries under `Runtime/Plugins` with the import settings of each platform, and a release workflow makes the tarball and the tag to install from git.
 - Rooms: `client.rooms` with `match`, `cancel_match`, `on_assigned`, `current`, `create`, `list`, `regions` and `join`; a `Room` with events, `send`, `input`, `leave`, `state`, `time`, `ping` and `render_time`, in binary or JSON.
 - `Timeline`, plain C# that matches the native one, `Vec3` and the vector in JSON, and the Unity side of it in `AnsekaiUnityExtensions`.

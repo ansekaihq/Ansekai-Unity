@@ -1,3 +1,5 @@
+// A WebGL build has no native library, the Web SDK behind WebGLBackend takes its place
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -615,3 +617,4 @@ namespace ansekai
         }
     }
 }
+#endif

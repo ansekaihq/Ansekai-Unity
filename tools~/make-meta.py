@@ -16,8 +16,9 @@ PLUGINS = {
     "Linux": {"editor": ("Linux", "x86_64"), "standalone": ("Linux64", "x86_64")},
     "Android": {"phone": ("Android", "Android", "ARM64")},
     "iOS": {"phone": ("iPhone", "iOS", "ARM64")},
+    "WebGL": {"phone": ("WebGL", "WebGL", "AnyCPU")},
 }
-LIBRARIES = (".so", ".dll", ".dylib", ".a")
+LIBRARIES = (".so", ".dll", ".dylib", ".a", ".jslib")
 
 
 def plugin_importer(path):

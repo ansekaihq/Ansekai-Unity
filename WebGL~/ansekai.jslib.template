@@ -1,0 +1,71 @@
+// The Ansekai SDK for a WebGL build: the Web SDK, and a bridge that C# talks to with JSON over pointers
+// This file is made by WebGL~/build.mjs from bridge.mjs, @ansekai/web and ansekai.jslib.template, change those and build again
+// Calls never block: C# sends commands and polls for what happened, like it does with the native SDK
+
+var AnsekaiLibrary = {
+  // The Web SDK and the bridge, as one function that gives them back
+  $AnsekaiBundle: function () {
+    //__BUNDLE__
+  },
+
+  $AnsekaiHost: {
+    bridge: null,
+
+    // The bridge of this page, made the first time it is asked for
+    get: function () {
+      if (!AnsekaiHost.bridge) {
+        AnsekaiHost.bridge = AnsekaiBundle().make();
+      }
+
+      return AnsekaiHost.bridge;
+    },
+
+    // A string for C#: UTF-8 with a closing zero in the heap, C# frees it with ansekai_web_free, 0 for null
+    text: function (value) {
+      if (value === null || value === undefined) {
+        return 0;
+      }
+
+      var size = lengthBytesUTF8(value) + 1;
+      var pointer = _malloc(size);
+
+      stringToUTF8(value, pointer, size);
+
+      return pointer;
+    },
+  },
+
+  // One command by its name with its arguments as JSON, the answer is JSON in the heap or 0
+  ansekai_web_command: function (name, args) {
+    var result = AnsekaiHost.get().command(UTF8ToString(name), args ? JSON.parse(UTF8ToString(args)) : {});
+
+    return AnsekaiHost.text(result === null ? null : JSON.stringify(result));
+  },
+
+  ansekai_web_free: function (pointer) {
+    _free(pointer);
+  },
+
+  // The bytes of an upload, copied out of the heap before this returns
+  ansekai_web_put: function (token, pointer, size) {
+    AnsekaiHost.get().put(token, HEAPU8.slice(pointer, pointer + size));
+  },
+
+  // How many bytes of a download wait, -1 when there are none
+  ansekai_web_take_size: function (token) {
+    return AnsekaiHost.get().size(token);
+  },
+
+  // Copy the bytes of a download to the heap, they are gone from the bridge after
+  ansekai_web_take: function (token, pointer) {
+    var data = AnsekaiHost.get().take(token);
+
+    if (data) {
+      HEAPU8.set(data, pointer);
+    }
+  },
+};
+
+autoAddDeps(AnsekaiLibrary, '$AnsekaiBundle');
+autoAddDeps(AnsekaiLibrary, '$AnsekaiHost');
+mergeInto(LibraryManager.library, AnsekaiLibrary);
