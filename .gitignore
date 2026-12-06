@@ -1,0 +1,5 @@
+Tests~/**/bin/
+Tests~/**/obj/
+build/
+*.csproj.user
+.vs/
