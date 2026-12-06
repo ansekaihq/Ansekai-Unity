@@ -6,6 +6,9 @@
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The sample reads keys from the Input System or from the old Input Manager, both are built: -p:Input=new or the old one by default -->
+    <DefineConstants Condition="'$(Input)' == 'new'">$(DefineConstants);ENABLE_INPUT_SYSTEM</DefineConstants>
+    <DefineConstants Condition="'$(Input)' != 'new'">$(DefineConstants);ENABLE_LEGACY_INPUT_MANAGER</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

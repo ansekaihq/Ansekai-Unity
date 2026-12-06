@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using ansekai;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 // Cube Party: every player is a cube in one arena, the room drops glowing gems and the first cube on one gets the point
 // Put this script on an empty object of an empty scene, fill in the url and the game key, and press play. Everything else is made here
@@ -144,7 +145,7 @@ public class CubeParty : MonoBehaviour
                 {
                     gem = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                     gem.transform.localScale = Vector3.one * 0.7f;
-                    gem.GetComponent<Renderer>().material.color = Color.yellow;
+                    gem.GetComponent<Renderer>().material = make_material(Color.yellow);
                     gems_[key] = gem;
                 }
 
@@ -172,7 +173,7 @@ public class CubeParty : MonoBehaviour
         }
 
         cube = new Cube { body = GameObject.CreatePrimitive(PrimitiveType.Cube) };
-        cube.body.GetComponent<Renderer>().material.color = Color.HSVToRGB((float)(hue / 360.0), 0.7f, 0.9f);
+        cube.body.GetComponent<Renderer>().material = make_material(Color.HSVToRGB((float)(hue / 360.0), 0.7f, 0.9f));
         cubes_[id] = cube;
 
         if (id == me_)
@@ -211,7 +212,8 @@ public class CubeParty : MonoBehaviour
         }
 
         // Our own cube moves at once, the room checks the move and holds a cube that cheats back
-        var step = new Vector3(Input.GetAxisRaw("Horizontal"), 0, Input.GetAxisRaw("Vertical")).normalized * (kSpeed * Time.deltaTime);
+        var keys = read_move();
+        var step = new Vector3(keys.x, 0, keys.y).normalized * (kSpeed * Time.deltaTime);
         var place = mine_.body.transform.position + step;
 
         place.x = Mathf.Clamp(place.x, -kArena, kArena);
@@ -233,6 +235,39 @@ public class CubeParty : MonoBehaviour
             camera.transform.position = mine_.body.transform.position + new Vector3(0, 12, -9);
             camera.transform.LookAt(mine_.body.transform.position);
         }
+    }
+
+    // WASD and the arrows, from the Input System when the project has it on (the default of Unity 6) and from the old Input Manager when it has that
+    static Vector2 read_move()
+    {
+#if ENABLE_INPUT_SYSTEM
+        var keyboard = UnityEngine.InputSystem.Keyboard.current;
+
+        if (keyboard == null)
+        {
+            return Vector2.zero;
+        }
+
+        float x = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed ? 1 : 0);
+        float y = (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed ? 1 : 0) - (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed ? 1 : 0);
+
+        return new Vector2(x, y);
+#elif ENABLE_LEGACY_INPUT_MANAGER
+        return new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+#else
+        return Vector2.zero;
+#endif
+    }
+
+    // A material that the render pipeline of the project draws: URP, HDRP or the built in one
+    static Material make_material(Color color)
+    {
+        var pipeline = GraphicsSettings.currentRenderPipeline;
+        var material = pipeline != null && pipeline.defaultMaterial != null ? new Material(pipeline.defaultMaterial) : new Material(Shader.Find("Standard"));
+
+        material.color = color;
+
+        return material;
     }
 
     void OnGUI()
@@ -258,11 +293,20 @@ public class CubeParty : MonoBehaviour
         var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
 
         floor.transform.localScale = new Vector3(4, 1, 4);
-        floor.GetComponent<Renderer>().material.color = new Color(0.2f, 0.22f, 0.3f);
+        floor.GetComponent<Renderer>().material = make_material(new Color(0.2f, 0.22f, 0.3f));
 
+        // A scene of the empty kind has no camera and no light
         if (Camera.main == null)
         {
             new GameObject("Camera", typeof(Camera)).tag = "MainCamera";
+        }
+
+        if (RenderSettings.sun == null)
+        {
+            var light = new GameObject("Light").AddComponent<Light>();
+
+            light.type = LightType.Directional;
+            light.transform.rotation = Quaternion.Euler(50, -30, 0);
         }
     }
 }

@@ -8,6 +8,6 @@ A small game for many players. Every player is a cube in one arena, the room dro
 2. In **Rooms**, create a template called `cubes`, paste `cubes.luau` and switch the editor to **Kumi**, it draws the graph (`cubes.kumi.json` has it). Set the tick rate to 16, turn on **Players can open rooms** and **Close when it stays empty**, then publish it.
 3. Put `CubeParty.cs` on an empty object of an empty scene, fill in `url` and the game key of the SDK page, and press play. Run it twice, a build and the editor, and both cubes are in the same arena.
 
-WASD moves. The script reads `Input.GetAxisRaw`, so **Project Settings > Player > Active Input Handling** must be **Input Manager (Old)** or **Both**.
+WASD and the arrows move. The script reads the keys from the Input System when the project has it on, which is the default of Unity 6, and from the old Input Manager when it has that, so it runs with either setting of **Project Settings > Player > Active Input Handling**. It draws with the render pipeline of the project, URP, HDRP or the built in one, and adds a camera and a light when the scene has none.
 
 The script shows what the SDK does: `await` on a call, `rooms.list_async` and `rooms.create_async` to find or open an arena, `rooms.join` with the events of the room, `Timeline` for the cubes of others and `room.input` twenty times a second for the moves.

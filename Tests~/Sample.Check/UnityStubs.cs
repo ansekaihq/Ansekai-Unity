@@ -35,6 +35,7 @@ namespace UnityEngine
         public Transform transform => null;
         public string tag { get; set; }
         public T GetComponent<T>() => default;
+        public T AddComponent<T>() where T : Component => default;
         public static GameObject CreatePrimitive(PrimitiveType type) => null;
     }
 
@@ -50,10 +51,30 @@ namespace UnityEngine
 
     public class Renderer : Component
     {
-        public Material material => null;
+        public Material material { get; set; }
     }
 
-    public class Material { public Color color { get; set; } }
+    public class Shader { public static Shader Find(string name) => null; }
+
+    public class Material
+    {
+        public Material(Material source) { }
+        public Material(Shader shader) { }
+        public Color color { get; set; }
+    }
+
+    public enum LightType { Directional }
+
+    public class Light : Behaviour { public LightType type { get; set; } }
+
+    public static class RenderSettings { public static Light sun => null; }
+
+    public struct Vector2
+    {
+        public float x, y;
+        public Vector2(float x, float y) { this.x = x; this.y = y; }
+        public static Vector2 zero => new Vector2(0, 0);
+    }
 
     public class Camera : Behaviour
     {
@@ -113,5 +134,29 @@ namespace UnityEngine
     public static class Application
     {
         public static string persistentDataPath => "";
+    }
+}
+
+namespace UnityEngine.Rendering
+{
+    public class RenderPipelineAsset : UnityEngine.Object
+    {
+        public virtual UnityEngine.Material defaultMaterial => null;
+    }
+
+    public static class GraphicsSettings
+    {
+        public static RenderPipelineAsset currentRenderPipeline => null;
+    }
+}
+
+namespace UnityEngine.InputSystem
+{
+    public class KeyControl { public bool isPressed => false; }
+
+    public class Keyboard
+    {
+        public static Keyboard current => null;
+        public KeyControl wKey, aKey, sKey, dKey, upArrowKey, downArrowKey, leftArrowKey, rightArrowKey;
     }
 }
