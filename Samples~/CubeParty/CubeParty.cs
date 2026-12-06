@@ -13,6 +13,9 @@ public class CubeParty : MonoBehaviour
     [SerializeField] string game_key_ = "";
     [SerializeField] string template_ = "cubes";
 
+    // On: every run is a new guest, so the editor and a build, or two builds, are two different players. Off: the session of an earlier run comes back
+    [SerializeField] bool new_player_each_run_ = true;
+
     const float kSpeed = 6f;
     const float kSendEvery = 0.05f;
     const float kArena = 19f;
@@ -45,7 +48,13 @@ public class CubeParty : MonoBehaviour
 
         make_arena();
 
-        client_ = new AnsekaiClient(new AnsekaiOptions { url = url_, game_key = game_key_, storage_path = Path.Combine(Application.persistentDataPath, "cube-party.json") });
+        // The session of a run stays in a file that the editor and the builds of a game share, so a session that is kept makes them one player
+        client_ = new AnsekaiClient(new AnsekaiOptions
+        {
+            url = url_,
+            game_key = game_key_,
+            storage_path = new_player_each_run_ ? null : Path.Combine(Application.persistentDataPath, "cube-party.json"),
+        });
 
         // The player of an earlier run is still signed in, a new one starts as a guest
         var known = await client_.auth.me_async();
