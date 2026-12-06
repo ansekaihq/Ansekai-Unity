@@ -47,6 +47,19 @@ namespace ansekai
             public IntPtr error;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Change
+        {
+            public ulong subscription;
+            public IntPtr path;
+            public IntPtr value;
+            public int deleted;
+            public long revision;
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void ChangeCallback(IntPtr user, IntPtr change);
+
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void ResultCallback(IntPtr user, IntPtr result);
 
@@ -82,5 +95,11 @@ namespace ansekai
 
         [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
         public static extern UIntPtr ansekai_player(IntPtr client, IntPtr buffer, UIntPtr size);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_subscribe(IntPtr client, IntPtr path, ChangeCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ansekai_unsubscribe(IntPtr client, ulong subscription);
     }
 }

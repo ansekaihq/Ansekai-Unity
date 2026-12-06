@@ -16,11 +16,27 @@ namespace ansekai
 
             backend_ = new NativeBackend(options, SdkInfo.kName);
             auth = new Auth(backend_);
+            data = new Data(backend_);
+            realtime = new Realtime(backend_);
+            cache = new Cache(backend_);
+            plugins = new Plugins(backend_);
             backend_.set_session_listener(auth.raise);
         }
 
         // Accounts and guests
         public Auth auth { get; }
+
+        // The saves of the signed in player
+        public Data data { get; }
+
+        // Values that a whole game shares, and the changes of them
+        public Realtime realtime { get; }
+
+        // Values that go away: counters, locks, what a server shares for a while
+        public Cache cache { get; }
+
+        // Code of the game that runs on the server
+        public Plugins plugins { get; }
 
         // The version of the SDK inside, like "1.0.2"
         public string version => backend_.version();

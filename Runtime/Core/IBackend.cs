@@ -25,5 +25,10 @@ namespace ansekai
 
         // The signed in player as JSON without asking the server, null when nobody is
         string player_json();
+
+        // Hear a path of the Realtime Database through poll, it returns the subscription id or 0
+        ulong subscribe(string path, Action<RealtimeChange> listener);
+
+        void unsubscribe(ulong subscription);
     }
 }

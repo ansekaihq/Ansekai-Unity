@@ -12,12 +12,15 @@ namespace ansekai
         static readonly object lock_ = new object();
         static long next_token_;
         static readonly Dictionary<long, Action<SessionChange>> session_listeners_ = new Dictionary<long, Action<SessionChange>>();
+        static readonly Dictionary<long, Action<RealtimeChange>> change_listeners_ = new Dictionary<long, Action<RealtimeChange>>();
 
         // Kept in a field so the garbage collector never frees the delegate native code calls
         static readonly Native.ResultCallback callback_ = on_result;
         static readonly Native.SessionCallback session_callback_ = on_session;
+        static readonly Native.ChangeCallback change_callback_ = on_change;
 
         readonly HashSet<long> tokens_ = new HashSet<long>();
+        readonly Dictionary<ulong, long> subscriptions_ = new Dictionary<ulong, long>();
         readonly List<Action<AnsekaiResult>> not_started_ = new List<Action<AnsekaiResult>>();
         IntPtr client_;
         long session_token_;
@@ -141,6 +144,57 @@ namespace ansekai
             }
         }
 
+        public ulong subscribe(string path, Action<RealtimeChange> listener)
+        {
+            long token;
+
+            lock (lock_)
+            {
+                token = ++next_token_;
+                change_listeners_[token] = listener;
+            }
+
+            IntPtr name = Utf8.alloc(path);
+            ulong subscription;
+
+            try
+            {
+                subscription = Native.ansekai_subscribe(client_, name, change_callback_, (IntPtr)token);
+            }
+            finally
+            {
+                Utf8.free(name);
+            }
+
+            lock (lock_)
+            {
+                if (subscription == 0)
+                {
+                    change_listeners_.Remove(token);
+                }
+                else
+                {
+                    subscriptions_[subscription] = token;
+                }
+            }
+
+            return subscription;
+        }
+
+        public void unsubscribe(ulong subscription)
+        {
+            lock (lock_)
+            {
+                if (subscriptions_.TryGetValue(subscription, out long token))
+                {
+                    change_listeners_.Remove(token);
+                    subscriptions_.Remove(subscription);
+                }
+            }
+
+            Native.ansekai_unsubscribe(client_, subscription);
+        }
+
         public void set_session_listener(Action<SessionChange> listener)
         {
             lock (lock_)
@@ -207,6 +261,13 @@ namespace ansekai
                 not_started_.Clear();
                 session_listeners_.Remove(session_token_);
                 session_token_ = 0;
+
+                foreach (long token in subscriptions_.Values)
+                {
+                    change_listeners_.Remove(token);
+                }
+
+                subscriptions_.Clear();
             }
         }
 
@@ -216,6 +277,32 @@ namespace ansekai
             try
             {
                 done(result);
+            }
+            catch (Exception error)
+            {
+                AnsekaiLog.on_error("a callback of Ansekai threw: " + error);
+            }
+        }
+
+        [MonoPInvokeCallback(typeof(Native.ChangeCallback))]
+        static void on_change(IntPtr user, IntPtr change)
+        {
+            Action<RealtimeChange> listener;
+
+            lock (lock_)
+            {
+                if (!change_listeners_.TryGetValue((long)user, out listener))
+                {
+                    return;
+                }
+            }
+
+            var native = Marshal.PtrToStructure<Native.Change>(change);
+
+            try
+            {
+                listener(new RealtimeChange(native.subscription, Utf8.read(native.path) ?? "", JsonValue.try_parse(Utf8.read(native.value) ?? "null") ?? JsonValue.kNull,
+                                            native.deleted != 0, native.revision));
             }
             catch (Exception error)
             {

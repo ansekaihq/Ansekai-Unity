@@ -1,0 +1,51 @@
+using System;
+
+namespace ansekai
+{
+    // How a call of a module ended: the raw result, and value, what the answer holds read into its own type, default when the call failed
+    public sealed class Reply<T>
+    {
+        public readonly AnsekaiResult result;
+        public readonly T value;
+
+        public Reply(AnsekaiResult result, T value)
+        {
+            this.result = result;
+            this.value = value;
+        }
+
+        public bool ok => result.ok;
+
+        public string error => result.error;
+
+        // A key or a path that isn't there: not a failure of the call, the game asked for something missing
+        public bool not_found => result.error == ErrorCodes.kKeyNotFound || result.error == ErrorCodes.kPathNotFound;
+    }
+
+    // What every module does with a call: send it, read the answer into its type, give the game a Reply
+    internal static class Calls
+    {
+        public static ulong send<T>(IBackend backend, string method, JsonValue parameters, Func<JsonValue, T> read, Action<Reply<T>> done)
+        {
+            if (done == null)
+            {
+                throw new ArgumentNullException(nameof(done));
+            }
+
+            return backend.call(method, parameters?.to_json(), answer =>
+            {
+                // An answer that is no JSON, or has not what was asked, is the failure of the server and not an exception of the game
+                T value = default;
+
+                if (answer.ok)
+                {
+                    var json = JsonValue.try_parse(answer.body);
+
+                    value = json == null ? default : read(json);
+                }
+
+                done(new Reply<T>(answer, value));
+            });
+        }
+    }
+}

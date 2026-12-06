@@ -7,6 +7,8 @@ namespace ansekai
         public const string kTokenExpired = "token_expired";
         public const string kKeyNotFound = "key_not_found";
         public const string kEmailTaken = "email_taken";
+        public const string kPathNotFound = "path_not_found";
+        public const string kKeyExists = "key_exists";
         public const string kSdkOff = "sdk_off";
         public const string kRateLimited = "rate_limited";
         public const string kServerError = "server_error";

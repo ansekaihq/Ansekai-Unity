@@ -93,7 +93,8 @@ namespace ansekai
             return this;
         }
 
-        public JsonValue set(string key, string text) => set(key, of(text));
+        // A null text leaves the field out, for the options of a call that were not given; set(key, JsonValue.kNull) writes a null
+        public JsonValue set(string key, string text) => text == null ? this : set(key, of(text));
 
         public JsonValue set(string key, double number) => set(key, of(number));
 
