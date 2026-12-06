@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace ansekai
 {
     // The Rooms module: wait in line for a room, open one, find the open ones and join them
-    public sealed class Rooms
+    public sealed partial class Rooms
     {
         readonly IBackend backend_;
 

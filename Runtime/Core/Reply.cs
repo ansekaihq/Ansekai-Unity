@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace ansekai
 {
@@ -46,6 +48,26 @@ namespace ansekai
 
                 done(new Reply<T>(answer, value));
             });
+        }
+
+        // A call as a Task: it completes in poll, on the thread that polls, with the same result the callback would get
+        // A token cancelled before the call throws OperationCanceledException, one cancelled while it runs stops the call and the result says "aborted"
+        // Never block on the Task with Wait or Result on the thread that polls: poll has to run for it to complete
+        public static Task<T> wait<T>(IBackend backend, Func<Action<T>, ulong> start, CancellationToken cancel)
+        {
+            cancel.ThrowIfCancellationRequested();
+
+            var source = new TaskCompletionSource<T>();
+            ulong request = start(result => source.TrySetResult(result));
+
+            if (cancel.CanBeCanceled)
+            {
+                var registration = cancel.Register(() => backend.cancel(request));
+
+                source.Task.ContinueWith(_ => registration.Dispose(), TaskScheduler.Default);
+            }
+
+            return source.Task;
         }
     }
 }

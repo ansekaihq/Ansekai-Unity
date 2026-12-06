@@ -4,7 +4,7 @@ namespace ansekai
 {
     // A room this player joined: code of the game runs it on a server for a match, a lobby or a world
     // Events come through poll, Room.state has the state of the room as it is now
-    public sealed class Room
+    public sealed partial class Room
     {
         readonly IBackend backend_;
 

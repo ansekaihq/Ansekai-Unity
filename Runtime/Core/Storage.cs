@@ -148,7 +148,7 @@ namespace ansekai
     }
 
     // The files of the signed in player. The bytes follow the connection of the storage module, HTTPS when it asks for none
-    public sealed class Storage
+    public sealed partial class Storage
     {
         readonly IBackend backend_;
 

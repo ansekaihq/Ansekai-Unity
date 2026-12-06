@@ -20,7 +20,7 @@ namespace ansekai
     }
 
     // Players of a game: accounts with an email, or guests that start without one. The session stays on the device between runs
-    public sealed class Auth
+    public sealed partial class Auth
     {
         readonly IBackend backend_;
 

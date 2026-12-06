@@ -35,7 +35,7 @@ namespace ansekai
     }
 
     // The Player Data module, every call belongs to the signed in player
-    public sealed class Data
+    public sealed partial class Data
     {
         readonly IBackend backend_;
 

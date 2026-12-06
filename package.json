@@ -1,10 +1,16 @@
 {
   "name": "dev.ansekai.sdk",
   "displayName": "Ansekai",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "unity": "2021.3",
   "description": "The Ansekai SDK for Unity: accounts and guests, the Realtime Database, cloud saves, files, plugins, the cache and rooms.",
-  "keywords": ["ansekai", "multiplayer", "backend", "networking", "rooms"],
+  "keywords": [
+    "ansekai",
+    "multiplayer",
+    "backend",
+    "networking",
+    "rooms"
+  ],
   "author": {
     "name": "Ansekai",
     "url": "https://ansekai.dev"
@@ -14,5 +20,12 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/ansekaihq/Ansekai-Unity.git"
-  }
+  },
+  "samples": [
+    {
+      "displayName": "Cube Party",
+      "description": "A small game for many players: every player is a cube in one arena. It shows signing in, rooms, state and timelines.",
+      "path": "Samples~/CubeParty"
+    }
+  ]
 }

@@ -3,7 +3,7 @@ using System;
 namespace ansekai
 {
     // The Plugins module, code that runs on the server where players can't change it
-    public sealed class Plugins
+    public sealed partial class Plugins
     {
         readonly IBackend backend_;
 

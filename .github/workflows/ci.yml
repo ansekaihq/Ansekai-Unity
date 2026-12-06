@@ -43,6 +43,10 @@ jobs:
       - name: The core as a WebGL build compiles
         run: dotnet build Tests~/Core.WebGL
 
+      # The component, the extensions and the sample against stubs of Unity: a mistake of their own is caught here, the editor is the real check
+      - name: The code that needs Unity compiles against stubs
+        run: dotnet build Tests~/Sample.Check
+
       - name: Test
         run: dotnet test Tests~/Core.Tests
         env:

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The component, the extensions and the sample compiled against stubs of the parts of UnityEngine it uses: it only catches a mistake of this code itself, the editor is the real check -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Runtime/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../Runtime/AnsekaiBehaviour.cs" Link="AnsekaiBehaviour.cs" />
+    <Compile Include="../../Runtime/AnsekaiUnityExtensions.cs" Link="AnsekaiUnityExtensions.cs" />
+    <Compile Include="../../Samples~/CubeParty/CubeParty.cs" Link="CubeParty.cs" />
+  </ItemGroup>
+
+</Project>

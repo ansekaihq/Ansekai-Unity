@@ -3,7 +3,7 @@ using System;
 namespace ansekai
 {
     // A client of one game: calls never block, their callbacks run inside poll, on the thread that polls
-    public sealed class AnsekaiClient : IDisposable
+    public sealed partial class AnsekaiClient : IDisposable
     {
         readonly IBackend backend_;
 

@@ -45,7 +45,7 @@ namespace ansekai
     }
 
     // The Cache module, nothing here survives a restart of the server, keep what matters in Player Data
-    public sealed class Cache
+    public sealed partial class Cache
     {
         readonly IBackend backend_;
 

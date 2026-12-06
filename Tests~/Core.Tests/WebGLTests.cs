@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using ansekai;
 using Xunit;
 
@@ -274,6 +275,49 @@ public class WebGLTests
         client.rooms.cancel_match();
         until(client, () => waiting != null);
         Assert.Equal(ErrorCodes.kAborted, waiting.error);
+    }
+
+    [SkippableFact]
+    public void the_task_twins_work_over_the_bridge_too()
+    {
+        using var web = connect();
+        var client = web.client;
+
+        T pump<T>(Task<T> task)
+        {
+            var watch = Stopwatch.StartNew();
+
+            while (!task.IsCompleted)
+            {
+                Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), "the task didn't complete");
+                client.poll();
+                Thread.Sleep(5);
+            }
+
+            return task.GetAwaiter().GetResult();
+        }
+
+        var guest = pump(client.auth.guest_async());
+
+        Assert.True(guest.ok, guest.error);
+
+        string key = unique("async");
+
+        Assert.True(pump(client.data.set_async(key, JsonValue.of(3))).ok);
+        Assert.Equal(3, pump(client.data.get_async(key)).value.value.as_number());
+        Assert.Equal(ErrorCodes.kAborted, pump(WaitingInLine(client)).error);
+    }
+
+    // A wait for a room that needs two players, left by a token
+    static Task<Reply<RoomInfo>> WaitingInLine(AnsekaiClient client)
+    {
+        var source = new CancellationTokenSource();
+        var waiting = client.rooms.match_async("unity_pair", cancel: source.Token);
+
+        Thread.Sleep(300);
+        source.Cancel();
+
+        return waiting;
     }
 
     [SkippableFact]

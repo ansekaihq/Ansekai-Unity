@@ -70,7 +70,7 @@ namespace ansekai
     }
 
     // The Realtime Database module, values that a whole game shares
-    public sealed class Realtime
+    public sealed partial class Realtime
     {
         readonly IBackend backend_;
 
