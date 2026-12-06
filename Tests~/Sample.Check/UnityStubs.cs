@@ -16,6 +16,7 @@ namespace UnityEngine
     public static class Debug
     {
         public static void LogError(object message) { }
+        public static void LogException(System.Exception error) { }
     }
 
     public class Component : Object
@@ -52,6 +53,7 @@ namespace UnityEngine
     public class Renderer : Component
     {
         public Material material { get; set; }
+        public Material sharedMaterial { get; set; }
     }
 
     public class Shader { public static Shader Find(string name) => null; }
@@ -134,6 +136,7 @@ namespace UnityEngine
     public static class Application
     {
         public static string persistentDataPath => "";
+        public static bool runInBackground { get; set; }
     }
 }
 

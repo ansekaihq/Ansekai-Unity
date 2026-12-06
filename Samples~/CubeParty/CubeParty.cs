@@ -3,7 +3,6 @@ using System.IO;
 using System.Threading.Tasks;
 using ansekai;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 // Cube Party: every player is a cube in one arena, the room drops glowing gems and the first cube on one gets the point
 // Put this script on an empty object of an empty scene, fill in the url and the game key, and press play. Everything else is made here
@@ -12,6 +11,9 @@ public class CubeParty : MonoBehaviour
     [SerializeField] string url_ = "https://ansekai.dev";
     [SerializeField] string game_key_ = "";
     [SerializeField] string template_ = "cubes";
+
+    // Optional: a material to draw everything with, for a render pipeline whose default material the primitives don't get
+    [SerializeField] Material material_;
 
     // On: every run is a new guest, so the editor and a build, or two builds, are two different players. Off: the session of an earlier run comes back
     [SerializeField] bool new_player_each_run_ = true;
@@ -40,6 +42,12 @@ public class CubeParty : MonoBehaviour
 
     async void Start()
     {
+        // Two copies of a game on one machine: the one that is not in front would stop, and a call waits for a frame to finish
+        Application.runInBackground = true;
+
+        // What the SDK tells about code of the game that threw goes to the screen too
+        AnsekaiLog.on_error = message => { status_ = message; Debug.LogError(message); };
+
         if (string.IsNullOrEmpty(game_key_))
         {
             status_ = "Put the game key of your game in the script";
@@ -48,49 +56,62 @@ public class CubeParty : MonoBehaviour
 
         make_arena();
 
-        // The session of a run stays in a file that the editor and the builds of a game share, so a session that is kept makes them one player
-        client_ = new AnsekaiClient(new AnsekaiOptions
+        try
         {
-            url = url_,
-            game_key = game_key_,
-            storage_path = new_player_each_run_ ? null : Path.Combine(Application.persistentDataPath, "cube-party.json"),
-        });
-
-        // The player of an earlier run is still signed in, a new one starts as a guest
-        var known = await client_.auth.me_async();
-
-        if (known.player == null)
-        {
-            var guest = await client_.auth.guest_async();
-
-            if (!guest.ok)
+            status_ = "Starting the client";
+            client_ = new AnsekaiClient(new AnsekaiOptions
             {
-                status_ = "Sign in failed: " + guest.error;
-                return;
-            }
-        }
+                url = url_,
+                game_key = game_key_,
+                // The session of a run stays in a file that the editor and the builds of a game share, so a session that is kept makes them one player
+                storage_path = new_player_each_run_ ? null : Path.Combine(Application.persistentDataPath, "cube-party.json"),
+            });
 
-        me_ = client_.auth.player.id;
+            status_ = "Signing in at " + url_;
 
-        // An open arena of the template, or a new one: the template must let players open rooms
-        var listed = await client_.rooms.list_async(template_);
-        RoomInfo info = listed.ok && listed.value.Count > 0 ? listed.value[0] : null;
+            // The player of an earlier run is still signed in, a new one starts as a guest
+            var known = await client_.auth.me_async();
 
-        if (info == null)
-        {
-            var made = await client_.rooms.create_async(template_);
-
-            if (!made.ok)
+            if (known.player == null)
             {
-                status_ = "No arena: " + made.error;
-                return;
+                var guest = await client_.auth.guest_async();
+
+                if (!guest.ok)
+                {
+                    status_ = "Sign in failed: " + guest.error + " (" + guest.result.status + ")";
+                    return;
+                }
             }
 
-            info = made.value;
-        }
+            me_ = client_.auth.player.id;
+            status_ = "Looking for an arena";
 
-        room_ = client_.rooms.join(info.id, on_event);
-        status_ = "Joining " + info.template;
+            // An open arena of the template, or a new one: the template must let players open rooms
+            var listed = await client_.rooms.list_async(template_);
+            RoomInfo info = listed.ok && listed.value.Count > 0 ? listed.value[0] : null;
+
+            if (info == null)
+            {
+                var made = await client_.rooms.create_async(template_);
+
+                if (!made.ok)
+                {
+                    status_ = "No arena: " + made.error;
+                    return;
+                }
+
+                info = made.value;
+            }
+
+            room_ = client_.rooms.join(info.id, on_event);
+            status_ = "Joining " + info.template;
+        }
+        catch (System.Exception error)
+        {
+            // A library that doesn't load, a url that is wrong: the screen says it, the console has the whole of it
+            status_ = "Error: " + error.GetType().Name + ": " + error.Message;
+            Debug.LogException(error);
+        }
     }
 
     void on_event(RoomEvent change)
@@ -154,7 +175,7 @@ public class CubeParty : MonoBehaviour
                 {
                     gem = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                     gem.transform.localScale = Vector3.one * 0.7f;
-                    gem.GetComponent<Renderer>().material = make_material(Color.yellow);
+                    tint(gem, Color.yellow);
                     gems_[key] = gem;
                 }
 
@@ -182,7 +203,7 @@ public class CubeParty : MonoBehaviour
         }
 
         cube = new Cube { body = GameObject.CreatePrimitive(PrimitiveType.Cube) };
-        cube.body.GetComponent<Renderer>().material = make_material(Color.HSVToRGB((float)(hue / 360.0), 0.7f, 0.9f));
+        tint(cube.body, Color.HSVToRGB((float)(hue / 360.0), 0.7f, 0.9f));
         cubes_[id] = cube;
 
         if (id == me_)
@@ -268,15 +289,20 @@ public class CubeParty : MonoBehaviour
 #endif
     }
 
-    // A material that the render pipeline of the project draws: URP, HDRP or the built in one
-    static Material make_material(Color color)
+    // The material Unity gave the primitive, tinted: it is the one the render pipeline of the project draws, in the editor and in a build
+    // A shader found by name would be stripped from a build that nothing refers to, and the default material of a pipeline is only there in the editor
+    // A material of your own can be dropped in the field of the script
+    void tint(GameObject body, Color color)
     {
-        var pipeline = GraphicsSettings.currentRenderPipeline;
-        var material = pipeline != null && pipeline.defaultMaterial != null ? new Material(pipeline.defaultMaterial) : new Material(Shader.Find("Standard"));
+        var renderer = body.GetComponent<Renderer>();
 
-        material.color = color;
+        if (material_ != null)
+        {
+            renderer.sharedMaterial = material_;
+        }
 
-        return material;
+        // .material makes a copy for this renderer, so every cube has its own color
+        renderer.material.color = color;
     }
 
     void OnGUI()
@@ -302,7 +328,7 @@ public class CubeParty : MonoBehaviour
         var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
 
         floor.transform.localScale = new Vector3(4, 1, 4);
-        floor.GetComponent<Renderer>().material = make_material(new Color(0.2f, 0.22f, 0.3f));
+        tint(floor, new Color(0.2f, 0.22f, 0.3f));
 
         // A scene of the empty kind has no camera and no light
         if (Camera.main == null)
