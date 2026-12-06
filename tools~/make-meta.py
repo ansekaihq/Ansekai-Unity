@@ -8,6 +8,44 @@ import hashlib
 import os
 
 ROOTS = ["Runtime", "Editor", "Tests", "Samples"]
+
+# The native libraries under Runtime/Plugins, which platforms load each one: [Editor OS, Editor CPU, standalone target, standalone CPU] or a phone target
+PLUGINS = {
+    "Windows": {"editor": ("Windows", "x86_64"), "standalone": ("Win64", "x86_64")},
+    "macOS": {"editor": ("OSX", "AnyCPU"), "standalone": ("OSXUniversal", "AnyCPU")},
+    "Linux": {"editor": ("Linux", "x86_64"), "standalone": ("Linux64", "x86_64")},
+    "Android": {"phone": ("Android", "Android", "ARM64")},
+    "iOS": {"phone": ("iPhone", "iOS", "ARM64")},
+}
+LIBRARIES = (".so", ".dll", ".dylib", ".a")
+
+
+def plugin_importer(path):
+    parts = path.replace(os.sep, "/").split("/")
+    platform = parts[parts.index("Plugins") + 1] if "Plugins" in parts[:-1] and len(parts) > parts.index("Plugins") + 2 else None
+
+    if platform not in PLUGINS:
+        raise SystemExit("a library of a platform that isn't known: " + path)
+
+    rule = PLUGINS[platform]
+    body = ("PluginImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  iconMap: {}\n  executionOrder: {}\n  defineConstraints: []\n"
+            "  isPreloaded: 0\n  isOverridable: 1\n  isExplicitlyReferenced: 0\n  validateReferences: 1\n  platformData:\n"
+            "  - first:\n      Any: \n    second:\n      enabled: 0\n      settings: {}\n")
+
+    if "editor" in rule:
+        os_name, cpu = rule["editor"]
+        body += ("  - first:\n      Editor: Editor\n    second:\n      enabled: 1\n      settings:\n        CPU: " + cpu + "\n        DefaultValueInitialized: true\n        OS: " + os_name + "\n")
+        target, cpu = rule["standalone"]
+        body += "  - first:\n      Standalone: " + target + "\n    second:\n      enabled: 1\n      settings:\n        CPU: " + cpu + "\n"
+    else:
+        group, name, cpu = rule["phone"]
+        body += "  - first:\n      " + group + ": " + name + "\n    second:\n      enabled: 1\n      settings:\n        CPU: " + cpu + "\n"
+
+        # A static library is linked into the app, nothing is embedded
+        if platform == "iOS":
+            body += "        AddToEmbeddedBinaries: false\n"
+
+    return body + "  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
 PLAIN_IMPORTER = "DefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
 IMPORTERS = {
     ".cs": "MonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n  icon: {instanceID: 0}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n",
@@ -29,6 +67,8 @@ def write(path, folder):
 
     if folder:
         body += "folderAsset: yes\n" + PLAIN_IMPORTER
+    elif path.endswith(LIBRARIES) and "Plugins" in path.replace(os.sep, "/").split("/"):
+        body += plugin_importer(path)
     else:
         body += IMPORTERS.get(os.path.splitext(path)[1], PLAIN_IMPORTER)
 

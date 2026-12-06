@@ -12,9 +12,20 @@ The Ansekai SDK for Unity 2021.3 and newer. It wraps the native SDK ([Ansekai-Na
 | 3 | Data, Realtime Database, Cache and Plugins | done |
 | 4 | Storage | done |
 | 5 | Rooms and Timeline | done |
-| 6 | Native libraries for every platform | |
+| 6 | Native libraries for every platform | package side done, waits for the libraries of Ansekai-Native |
 | 7 | WebGL | |
 | 8 | Async calls, sample, docs and the first release | |
+
+## Install
+
+A release of this package carries the native library of every platform (Windows x86_64, macOS universal, Linux x86_64, Android arm64 and iOS arm64) and a tag for Unity's Package Manager:
+
+```
+Package Manager > Add package from git URL
+https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.0.0
+```
+
+`main` has no libraries in it, they are put in by `tools~/assemble.py` when a release is made from the files of a release of [Ansekai-Native](https://github.com/ansekaihq/Ansekai-Native). iOS links the library into the app, every other platform loads it. WebGL uses the Web SDK instead of the native one.
 
 ## Layout
 

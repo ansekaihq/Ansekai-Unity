@@ -4,3 +4,6 @@ build/
 *.csproj.user
 .vs/
 native/
+
+# The native libraries are put here by a release of the package, tools~/assemble.py
+Runtime/Plugins/

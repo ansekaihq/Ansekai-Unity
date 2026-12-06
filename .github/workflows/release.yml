@@ -1,0 +1,83 @@
+# A tag like v1.0.0 makes the package: the libraries of the latest release of Ansekai-Native go into it, it is tested once more and it comes out as a
+# tarball of the release and as a tag that a Unity project installs from git
+#   Package Manager > Add package from git URL: https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.0.0
+# Without a tag it only builds the package and tests it, nothing is published
+
+name: Package
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  package:
+    name: Package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # The libraries of every platform, from the release the package is made with, its tag goes into the notes
+      - name: Take the libraries
+        run: |
+          native_tag=$(gh release view --repo ansekaihq/Ansekai-Native --json tagName --jq .tagName)
+          echo "NATIVE_TAG=$native_tag" >> "$GITHUB_ENV"
+          mkdir natives
+          gh release download "$native_tag" --repo ansekaihq/Ansekai-Native --dir natives
+          ls -l natives
+
+      - name: Put them in the package
+        run: python3 tools~/assemble.py natives --require-all
+
+      # The version of the package is the tag, a build without a tag keeps the one of package.json
+      - name: Set the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python3 - "$version" <<'PY'
+          import json, sys
+          package = json.load(open("package.json"))
+          package["version"] = sys.argv[1]
+          json.dump(package, open("package.json", "w"), indent=2)
+          open("package.json", "a").write("\n")
+          PY
+
+      # The linux library is the one that runs here: the core of the package against it, before anything goes out
+      - name: Test the core against the library
+        run: dotnet test Tests~/Core.Tests
+        env:
+          ANSEKAI_LIB: ${{ github.workspace }}/Runtime/Plugins/Linux/x86_64/libansekai.so
+
+      - name: Make the tarball
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          tar --exclude='./.git' --exclude='./.github' --exclude='./Tests~' --exclude='./tools~' --exclude='./native' --exclude='./natives' \
+              --transform 's,^\./,package/,' -czf "dev.ansekai.sdk-$version.tgz" .
+          tar -tzf "dev.ansekai.sdk-$version.tgz" | grep -E "package.json$|Plugins/.*\.(so|dll|dylib|a)$"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: dev.ansekai.sdk-*.tgz
+
+      # The tag a project installs from: the tree of the release with the libraries in it, which main never holds
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f package.json Runtime
+          git commit -m "chore: put the libraries of Ansekai Native $NATIVE_TAG in the package of $version"
+          git tag "upm/v$version"
+          git push origin "upm/v$version"
+          gh release create "$GITHUB_REF_NAME" "dev.ansekai.sdk-$version.tgz" --title "Ansekai for Unity $version" \
+            --notes "The package made with the libraries of Ansekai Native $NATIVE_TAG. Install from git: \`https://github.com/ansekaihq/Ansekai-Unity.git#upm/v$version\`"
