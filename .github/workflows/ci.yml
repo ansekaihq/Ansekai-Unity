@@ -16,8 +16,21 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - uses: actions/checkout@v4
+        with:
+          repository: ansekaihq/Ansekai-Native
+          path: native
+
+      # The tests run against the real native SDK, a test that finds none is skipped and a skip here would hide a break
+      - name: Build the native SDK
+        run: |
+          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/build --parallel 4
+
       - name: Test
         run: dotnet test Tests~/Core.Tests
+        env:
+          ANSEKAI_LIB: ${{ github.workspace }}/native/build/libansekai.so
 
   meta:
     name: Every file has its .meta

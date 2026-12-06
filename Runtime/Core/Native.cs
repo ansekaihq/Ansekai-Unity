@@ -1,0 +1,69 @@
+using System;
+using System.Runtime.InteropServices;
+
+namespace ansekai
+{
+    // The C API of the native SDK, one entry for each function of ansekai.h that this package uses
+    internal static class Native
+    {
+        // iOS links the native SDK into the app, every other platform loads libansekai
+#if UNITY_IOS && !UNITY_EDITOR
+        public const string kLibrary = "__Internal";
+#else
+        public const string kLibrary = "ansekai";
+#endif
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Options
+        {
+            public uint size;
+            public IntPtr url;
+            public IntPtr game_key;
+            public IntPtr storage_path;
+            public int timeout_ms;
+            public int threads;
+            public IntPtr ca_pem;
+            public int insecure_tls;
+            public IntPtr sdk;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Result
+        {
+            public ulong request;
+            public int status;
+            public IntPtr error;
+            public int retry_after;
+            public IntPtr body;
+            public IntPtr protocol;
+            public UIntPtr body_size;
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void ResultCallback(IntPtr user, IntPtr result);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr ansekai_version();
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ansekai_options_init(ref Options options);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr ansekai_create(ref Options options);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ansekai_destroy(IntPtr client);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int ansekai_poll(IntPtr client);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_call(IntPtr client, IntPtr method, IntPtr parameters, ResultCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ansekai_cancel(IntPtr client, ulong request);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr ansekai_protocol(IntPtr client, IntPtr module);
+    }
+}

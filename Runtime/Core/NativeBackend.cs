@@ -1,0 +1,200 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
+namespace ansekai
+{
+    // The native SDK behind the client: every callback of it comes through poll, on the thread that polls
+    internal sealed class NativeBackend : IBackend
+    {
+        // Native code gets a number and gives it back, the callback of the game stays here: native code never holds a managed object
+        static readonly Dictionary<long, Action<AnsekaiResult>> pending_ = new Dictionary<long, Action<AnsekaiResult>>();
+        static readonly object lock_ = new object();
+        static long next_token_;
+
+        // Kept in a field so the garbage collector never frees the delegate native code calls
+        static readonly Native.ResultCallback callback_ = on_result;
+
+        readonly HashSet<long> tokens_ = new HashSet<long>();
+        readonly List<Action<AnsekaiResult>> not_started_ = new List<Action<AnsekaiResult>>();
+        IntPtr client_;
+
+        public NativeBackend(AnsekaiOptions options, string sdk)
+        {
+            var native = new Native.Options();
+
+            Native.ansekai_options_init(ref native);
+            native.timeout_ms = options.timeout_ms;
+            native.threads = options.threads;
+            native.insecure_tls = options.insecure_tls ? 1 : 0;
+            native.url = Utf8.alloc(options.url);
+            native.game_key = Utf8.alloc(options.game_key);
+            native.storage_path = Utf8.alloc(options.storage_path);
+            native.ca_pem = Utf8.alloc(options.ca_pem);
+            native.sdk = Utf8.alloc(sdk);
+
+            // The SDK copies them while it makes the client
+            try
+            {
+                client_ = Native.ansekai_create(ref native);
+            }
+            finally
+            {
+                Utf8.free(native.url);
+                Utf8.free(native.game_key);
+                Utf8.free(native.storage_path);
+                Utf8.free(native.ca_pem);
+                Utf8.free(native.sdk);
+            }
+
+            if (client_ == IntPtr.Zero)
+            {
+                throw new ArgumentException("the url and the game key are needed");
+            }
+        }
+
+        public static string native_version()
+        {
+            return Utf8.read(Native.ansekai_version());
+        }
+
+        public string version()
+        {
+            return native_version();
+        }
+
+        public ulong call(string method, string params_json, Action<AnsekaiResult> done)
+        {
+            long token;
+
+            lock (lock_)
+            {
+                token = ++next_token_;
+                pending_[token] = done;
+                tokens_.Add(token);
+            }
+
+            IntPtr name = Utf8.alloc(method);
+            IntPtr parameters = Utf8.alloc(params_json);
+            ulong request;
+
+            try
+            {
+                request = Native.ansekai_call(client_, name, parameters, callback_, (IntPtr)token);
+            }
+            finally
+            {
+                Utf8.free(name);
+                Utf8.free(parameters);
+            }
+
+            if (request == 0)
+            {
+                lock (lock_)
+                {
+                    pending_.Remove(token);
+                    tokens_.Remove(token);
+                    not_started_.Add(done);
+                }
+            }
+
+            return request;
+        }
+
+        public void cancel(ulong request)
+        {
+            Native.ansekai_cancel(client_, request);
+        }
+
+        public int poll()
+        {
+            Action<AnsekaiResult>[] failed;
+
+            lock (lock_)
+            {
+                failed = not_started_.ToArray();
+                not_started_.Clear();
+            }
+
+            foreach (var done in failed)
+            {
+                run(done, new AnsekaiResult(0, 0, "cannot_start", 0, "null", ""));
+            }
+
+            return failed.Length + (client_ == IntPtr.Zero ? 0 : Native.ansekai_poll(client_));
+        }
+
+        public string protocol(string module)
+        {
+            IntPtr name = Utf8.alloc(module);
+
+            try
+            {
+                return Utf8.read(Native.ansekai_protocol(client_, name)) ?? "";
+            }
+            finally
+            {
+                Utf8.free(name);
+            }
+        }
+
+        public void Dispose()
+        {
+            if (client_ == IntPtr.Zero)
+            {
+                return;
+            }
+
+            // Waiting calls are dropped without their callbacks, so what they held goes too
+            Native.ansekai_destroy(client_);
+            client_ = IntPtr.Zero;
+
+            lock (lock_)
+            {
+                foreach (long token in tokens_)
+                {
+                    pending_.Remove(token);
+                }
+
+                tokens_.Clear();
+                not_started_.Clear();
+            }
+        }
+
+        // An exception must never go through the frames of native code
+        static void run(Action<AnsekaiResult> done, AnsekaiResult result)
+        {
+            try
+            {
+                done(result);
+            }
+            catch (Exception error)
+            {
+                AnsekaiLog.on_error("a callback of Ansekai threw: " + error);
+            }
+        }
+
+        [MonoPInvokeCallback(typeof(Native.ResultCallback))]
+        static void on_result(IntPtr user, IntPtr result)
+        {
+            long token = (long)user;
+            Action<AnsekaiResult> done;
+
+            lock (lock_)
+            {
+                if (!pending_.TryGetValue(token, out done))
+                {
+                    return;
+                }
+
+                pending_.Remove(token);
+            }
+
+            var native = Marshal.PtrToStructure<Native.Result>(result);
+
+            // Every string is valid until this callback returns, so they are copied here
+            run(done, new AnsekaiResult(native.request, native.status, Utf8.read(native.error), native.retry_after,
+                                        Utf8.read(native.body, (int)(ulong)native.body_size) ?? "null", Utf8.read(native.protocol) ?? ""));
+        }
+    }
+}
