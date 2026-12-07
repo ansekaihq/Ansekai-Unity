@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- A client that closes cancels the Tasks still waiting on it, before they waited forever and what came after their `await` never ran. A Task started on a closed client is cancelled at once.
+
 ## 1.0.1
 
 - iOS links: its library has Mbed TLS, ngtcp2, nghttp3 and ML-KEM inside now, before an app missed them (Ansekai-Native 1.0.4).

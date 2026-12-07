@@ -36,7 +36,7 @@ public class Game : MonoBehaviour
 In **Window > Package Manager** press **+**, choose **Add package from git URL** and enter
 
 ```
-https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.0.1
+https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.0.2
 ```
 
 That tag has the native libraries of every platform inside. The `main` branch has none, install a tag. Then turn on **Unity**, and **Unity WebGL** for a WebGL build, on the **SDK** page of your game in the panel, and copy the game key from the same page.
@@ -88,7 +88,7 @@ A browser can't load a native library, so a WebGL build runs the [Web SDK](https
 | iOS | `libansekai.a`, arm64, linked into the app |
 | WebGL | `ansekai.jslib`, with the Web SDK inside |
 
-The libraries come from a release of [Ansekai-Native](https://github.com/ansekaihq/Ansekai-Native). Unity picks the one that fits the platform you build. An Android build asks for the internet by itself, the package turns on **Internet Access** when it builds, since Unity only does that for its own networking. The Windows library carries its C++ runtime, a player needs no Visual C++ redistributable. Linux arm64 players aren't covered yet.
+The libraries come from a release of [Ansekai-Native](https://github.com/ansekaihq/Ansekai-Native). Unity picks the one that fits the platform you build. An Android build asks for the internet by itself, the package turns on **Internet Access** when it builds, since Unity only does that for its own networking. The Windows library carries its C++ runtime, a player needs no Visual C++ redistributable. Linux arm64 players aren't covered yet: both Linux libraries have to be named `libansekai.so`, and the older versions of Unity this package supports can't tell two plugins of the same name apart by CPU, so an arm64 library would break the x86_64 builds.
 
 ## Sample
 
