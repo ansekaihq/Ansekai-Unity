@@ -52,20 +52,38 @@ namespace ansekai
 
         // A call as a Task: it completes in poll, on the thread that polls, with the same result the callback would get
         // A token cancelled before the call throws OperationCanceledException, one cancelled while it runs stops the call and the result says "aborted"
+        // A client closed while the call runs drops its callback, the Task is then cancelled so what awaits it doesn't wait forever
         // Never block on the Task with Wait or Result on the thread that polls: poll has to run for it to complete
         public static Task<T> wait<T>(IBackend backend, Func<Action<T>, ulong> start, CancellationToken cancel)
         {
             cancel.ThrowIfCancellationRequested();
 
             var source = new TaskCompletionSource<T>();
+
+            // A client that closed already is polled by no one, its "cannot_start" would never come
+            if (backend.is_closed())
+            {
+                source.SetCanceled();
+                return source.Task;
+            }
+
+            Action closed = () => source.TrySetCanceled();
+
+            backend.closed += closed;
+
             ulong request = start(result => source.TrySetResult(result));
+            CancellationTokenRegistration registration = default;
 
             if (cancel.CanBeCanceled)
             {
-                var registration = cancel.Register(() => backend.cancel(request));
-
-                source.Task.ContinueWith(_ => registration.Dispose(), TaskScheduler.Default);
+                registration = cancel.Register(() => backend.cancel(request));
             }
+
+            source.Task.ContinueWith(_ =>
+            {
+                backend.closed -= closed;
+                registration.Dispose();
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
             return source.Task;
         }

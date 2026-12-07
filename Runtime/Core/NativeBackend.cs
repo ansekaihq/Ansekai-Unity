@@ -430,6 +430,10 @@ namespace ansekai
             }
         }
 
+        public event Action closed;
+
+        public bool is_closed() => client_ == IntPtr.Zero;
+
         public void Dispose()
         {
             if (client_ == IntPtr.Zero)
@@ -469,6 +473,8 @@ namespace ansekai
                 assigned_listeners_.Remove(assigned_token_);
                 assigned_token_ = 0;
             }
+
+            closed?.Invoke();
         }
 
         // An exception must never go through the frames of native code

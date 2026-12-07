@@ -14,6 +14,12 @@ namespace ansekai
         // Stop a call, its callback runs with "aborted"
         void cancel(ulong request);
 
+        // Runs once when the backend closes, after the callbacks of the calls still waiting were dropped
+        event Action closed;
+
+        // True once the backend closed, nothing polls it then
+        bool is_closed();
+
         // Run the callbacks of what ended, on the thread that calls this, it returns how many ran
         int poll();
 

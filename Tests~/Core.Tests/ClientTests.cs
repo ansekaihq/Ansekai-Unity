@@ -188,4 +188,20 @@ public class ClientTests
         Assert.Equal(0, client.poll());
         Assert.False(ran);
     }
+
+    [SkippableFact]
+    public void a_disposed_client_cancels_the_tasks_that_wait()
+    {
+        Skip.IfNot(TestLibrary.available, "ANSEKAI_LIB names no libansekai");
+
+        var client = new AnsekaiClient(new AnsekaiOptions { url = "http://10.255.255.1", game_key = "key", timeout_ms = 20000 });
+        var waiting = client.call_async("data.get", "{\"key\":\"x\"}");
+
+        client.Dispose();
+
+        Assert.True(waiting.IsCanceled);
+
+        // One started after the close has no poll to end it, it is cancelled at once
+        Assert.True(client.call_async("data.get", "{\"key\":\"x\"}").IsCanceled);
+    }
 }

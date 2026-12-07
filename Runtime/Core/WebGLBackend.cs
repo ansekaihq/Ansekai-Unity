@@ -389,6 +389,10 @@ namespace ansekai
             return state.is_null ? null : state.to_json();
         }
 
+        public event Action closed;
+
+        public bool is_closed() => closed_;
+
         public void Dispose()
         {
             if (closed_)
@@ -403,6 +407,7 @@ namespace ansekai
             subscriptions_.Clear();
             rooms_.Clear();
             not_started_.Clear();
+            closed?.Invoke();
         }
     }
 }
