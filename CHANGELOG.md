@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- The Cube Party sample has a scene, and its code is in the `ansekai.samples` namespace.
+- Play in the editor closes the clients the last run left open, so Enter Play Mode without a domain reload doesn't carry them over.
+- A PDF manual comes with the package of the Asset Store.
+
 ## 1.0.2
 
 - A client that closes cancels the Tasks still waiting on it, before they waited forever and what came after their `await` never ran. A Task started on a closed client is cancelled at once.
