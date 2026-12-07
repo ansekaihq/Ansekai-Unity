@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- iOS links: its library has Mbed TLS, ngtcp2, nghttp3 and ML-KEM inside now, before an app missed them (Ansekai-Native 1.0.4).
+- The callbacks of the native library carry the attribute of Unity, so IL2CPP finds them on iOS, Android and every other IL2CPP build.
+- An Android build asks for the internet by itself.
+- The Windows library needs no Visual C++ redistributable.
+
 ## 1.0.0
 
 The first release.

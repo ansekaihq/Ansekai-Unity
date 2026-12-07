@@ -163,3 +163,23 @@ namespace UnityEngine.InputSystem
         public KeyControl wKey, aKey, sKey, dKey, upArrowKey, downArrowKey, leftArrowKey, rightArrowKey;
     }
 }
+
+namespace UnityEditor
+{
+    public static class PlayerSettings
+    {
+        public static class Android { public static bool forceInternetPermission { get; set; } }
+    }
+}
+
+namespace UnityEditor.Build.Reporting
+{
+    public class BuildReport { }
+}
+
+namespace UnityEditor.Build
+{
+    public interface IOrderedCallback { int callbackOrder { get; } }
+
+    public interface IPreprocessBuildWithReport : IOrderedCallback { void OnPreprocessBuild(UnityEditor.Build.Reporting.BuildReport report); }
+}

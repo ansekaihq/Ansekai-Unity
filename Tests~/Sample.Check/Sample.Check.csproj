@@ -8,7 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The sample reads keys from the Input System or from the old Input Manager, both are built: -p:Input=new or the old one by default -->
     <DefineConstants Condition="'$(Input)' == 'new'">$(DefineConstants);ENABLE_INPUT_SYSTEM</DefineConstants>
-    <DefineConstants Condition="'$(Input)' != 'new'">$(DefineConstants);ENABLE_LEGACY_INPUT_MANAGER</DefineConstants>
+    <DefineConstants Condition="'$(Input)' != 'new'">$(DefineConstants);ENABLE_LEGACY_INPUT_MANAGER;UNITY_ANDROID</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,6 +16,7 @@
     <Compile Include="../../Runtime/AnsekaiBehaviour.cs" Link="AnsekaiBehaviour.cs" />
     <Compile Include="../../Runtime/AnsekaiUnityExtensions.cs" Link="AnsekaiUnityExtensions.cs" />
     <Compile Include="../../Samples~/CubeParty/CubeParty.cs" Link="CubeParty.cs" />
+    <Compile Include="../../Editor/**/*.cs" Link="Editor/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

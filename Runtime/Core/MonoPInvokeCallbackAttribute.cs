@@ -1,8 +1,10 @@
+// IL2CPP finds a method that native code calls back by the attribute of Unity, AOT.MonoPInvokeCallback
+// Outside Unity, where the core is tested, there is no AOT namespace, so the same name is made here
+#if !UNITY_5_3_OR_NEWER
 using System;
 
-namespace ansekai
+namespace AOT
 {
-    // IL2CPP finds a method that native code calls back by this name, the one of Unity can't be named here because the core has no reference to it
     [AttributeUsage(AttributeTargets.Method)]
     internal sealed class MonoPInvokeCallbackAttribute : Attribute
     {
@@ -11,3 +13,4 @@ namespace ansekai
         }
     }
 }
+#endif

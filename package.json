@@ -1,7 +1,7 @@
 {
   "name": "dev.ansekai.sdk",
   "displayName": "Ansekai",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "unity": "2021.3",
   "description": "The Ansekai SDK for Unity: accounts and guests, the Realtime Database, cloud saves, files, plugins, the cache and rooms.",
   "keywords": [
