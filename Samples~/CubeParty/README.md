@@ -2,11 +2,11 @@
 
 A small game for many players. Every player is a cube in one arena, the room drops glowing gems and the first cube on one gets the point. Others move smoothly on a timeline drawn a little behind the room, and the room checks every move.
 
-`CubeParty.cs` makes everything at runtime, there is no scene to import.
+`CubeParty.cs` makes everything at runtime, the `CubeParty` scene only holds the object it is on.
 
 1. In the panel, turn on **Guest** in **Auth** of the game.
 2. In **Rooms**, create a template called `cubes`, paste `cubes.luau` and switch the editor to **Kumi**, it draws the graph (`cubes.kumi.json` has it). Set the tick rate to 16, turn on **Players can open rooms** and **Close when it stays empty**, then publish it.
-3. Put `CubeParty.cs` on an empty object of an empty scene, fill in `url` and the game key of the SDK page, and press play. Run it twice and both cubes are in the same arena: press play in the editor and start a build next to it (**File > Build Profiles**, add the scene, **Build And Run**, then `open -n` the app again for a third player), or use **Window > Multiplayer > Multiplayer Play Mode** to run a second player from the same project.
+3. Open the `CubeParty` scene, select the `Cube Party` object, fill in `url` and the game key of the SDK page, and press play. In a scene of your own, put `CubeParty.cs` on an empty object instead. Run it twice and both cubes are in the same arena: press play in the editor and start a build next to it (**File > Build Profiles**, add the scene, **Build And Run**, then `open -n` the app again for a third player), or use **Window > Multiplayer > Multiplayer Play Mode** to run a second player from the same project.
 
 Every run is a new guest, so the editor and the builds are different players. Turn off `New Player Each Run` in the script to keep the session of an earlier run.
 

@@ -7,6 +7,13 @@ namespace UnityEngine
 
     public class DisallowMultipleComponentAttribute : Attribute { }
 
+    public enum RuntimeInitializeLoadType { SubsystemRegistration }
+
+    public class RuntimeInitializeOnLoadMethodAttribute : Attribute
+    {
+        public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType type) { }
+    }
+
     public class Object
     {
         public static void Destroy(Object target) { }

@@ -63,7 +63,8 @@ def write(path, folder):
     if os.path.exists(meta):
         return
 
-    guid = hashlib.md5(path.replace(os.sep, "/").encode()).hexdigest()
+    # A sample has the guids it gets in the Assets folder of the Asset Store package, so its scene finds its script both ways
+    guid = hashlib.md5(path.replace(os.sep, "/").replace("Samples~/", "Samples/").encode()).hexdigest()
     body = "fileFormatVersion: 2\nguid: " + guid + "\n"
 
     if folder:
@@ -83,11 +84,13 @@ for top in ["package.json", "README.md", "LICENSE", "CHANGELOG.md"]:
     if os.path.exists(top):
         write(top, False)
 
-for root in ROOTS:
+# Unity skips a folder that ends with ~, a sample is copied out of it with its .meta files when it is imported
+for root in ROOTS + ["Samples~"]:
     if not os.path.isdir(root):
         continue
 
-    write(root, True)
+    if not root.endswith("~"):
+        write(root, True)
 
     for base, folders, files in os.walk(root):
         folders[:] = [name for name in folders if not name.startswith(".") and not name.endswith("~")]

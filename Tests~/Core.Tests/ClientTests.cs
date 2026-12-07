@@ -204,4 +204,22 @@ public class ClientTests
         // One started after the close has no poll to end it, it is cancelled at once
         Assert.True(client.call_async("data.get", "{\"key\":\"x\"}").IsCanceled);
     }
+
+    [SkippableFact]
+    public void a_new_run_closes_the_clients_the_last_one_left_open()
+    {
+        Skip.IfNot(TestLibrary.available, "ANSEKAI_LIB names no libansekai");
+
+        // What the component does when Play starts without a domain reload
+        var left = new AnsekaiClient(new AnsekaiOptions { url = "http://10.255.255.1", game_key = "key", timeout_ms = 20000 });
+        var waiting = left.call_async("data.get", "{\"key\":\"x\"}");
+
+        NativeBackend.close_all();
+
+        Assert.True(waiting.IsCanceled);
+        Assert.Equal(0, left.poll());
+
+        // A client closed twice, by the run and by its own Dispose, is fine
+        left.Dispose();
+    }
 }

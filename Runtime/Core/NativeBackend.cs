@@ -19,6 +19,9 @@ namespace ansekai
         static readonly Dictionary<long, Action<RoomEvent>> room_listeners_ = new Dictionary<long, Action<RoomEvent>>();
         static readonly Dictionary<long, Action<string>> assigned_listeners_ = new Dictionary<long, Action<string>>();
 
+        // Every client that is open, so a run of the editor that ends without closing one doesn't leave it to the next
+        static readonly HashSet<NativeBackend> open_ = new HashSet<NativeBackend>();
+
         // Kept in a field so the garbage collector never frees the delegate native code calls
         static readonly Native.ResultCallback callback_ = on_result;
         static readonly Native.SessionCallback session_callback_ = on_session;
@@ -65,6 +68,27 @@ namespace ansekai
             if (client_ == IntPtr.Zero)
             {
                 throw new ArgumentException("the url and the game key are needed");
+            }
+
+            lock (lock_)
+            {
+                open_.Add(this);
+            }
+        }
+
+        // Close every client still open: Enter Play Mode without a domain reload keeps the statics, and a client the last run left open would still hold its threads and its callbacks
+        internal static void close_all()
+        {
+            List<NativeBackend> left;
+
+            lock (lock_)
+            {
+                left = new List<NativeBackend>(open_);
+            }
+
+            foreach (var backend in left)
+            {
+                backend.Dispose();
             }
         }
 
@@ -447,6 +471,8 @@ namespace ansekai
 
             lock (lock_)
             {
+                open_.Remove(this);
+
                 foreach (long token in tokens_)
                 {
                     pending_.Remove(token);

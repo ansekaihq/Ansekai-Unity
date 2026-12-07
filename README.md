@@ -36,7 +36,7 @@ public class Game : MonoBehaviour
 In **Window > Package Manager** press **+**, choose **Add package from git URL** and enter
 
 ```
-https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.0.2
+https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.0.3
 ```
 
 That tag has the native libraries of every platform inside. The `main` branch has none, install a tag. Then turn on **Unity**, and **Unity WebGL** for a WebGL build, on the **SDK** page of your game in the panel, and copy the game key from the same page.
@@ -92,7 +92,7 @@ The libraries come from a release of [Ansekai-Native](https://github.com/ansekai
 
 ## Sample
 
-**Cube Party** is a small game for many players: every player is a cube in one arena, the room drops glowing gems and the first cube on one gets the point. Import it from **Package Manager > Ansekai > Samples**. It makes everything at runtime, its README has the room template to create in the panel.
+**Cube Party** is a small game for many players: every player is a cube in one arena, the room drops glowing gems and the first cube on one gets the point. Import it from **Package Manager > Ansekai > Samples** and open its `CubeParty` scene. It makes everything at runtime, its README has the room template to create in the panel.
 
 ## Layout
 
@@ -103,6 +103,7 @@ The libraries come from a release of [Ansekai-Native](https://github.com/ansekai
 | `Runtime/Plugins/WebGL` | The jslib of WebGL builds |
 | `WebGL~` | The source of the bridge, `npm run build` makes the jslib from it |
 | `Samples~/CubeParty` | The sample |
+| `Documentation~` | The source of the PDF manual of the Asset Store, `tools~/make-asset-store.py` makes the folder that is uploaded |
 | `Tests~` | The tests of the core against a real native library, and the compile checks |
 | `tools~` | `make-meta.py` writes the `.meta` files, `assemble.py` puts the native libraries in a release |
 

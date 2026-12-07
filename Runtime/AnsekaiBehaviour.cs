@@ -16,6 +16,16 @@ namespace ansekai
         // The client of this component, made on first use from the fields above
         public AnsekaiClient client => client_ ??= make_client();
 
+        // Enter Play Mode without a domain reload keeps the statics of the SDK, what the last run left open is closed before this one starts
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void close_last_run()
+        {
+            AnsekaiLog.on_error = message => Debug.LogError(message);
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+            NativeBackend.close_all();
+#endif
+        }
+
         void Awake()
         {
             AnsekaiLog.on_error = message => Debug.LogError(message);
