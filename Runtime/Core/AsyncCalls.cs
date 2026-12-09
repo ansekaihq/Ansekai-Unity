@@ -27,6 +27,10 @@ namespace ansekai
 
         public Task<AuthResult> upgrade_async(string email, string password, CancellationToken cancel = default) => Calls.wait<AuthResult>(backend_, done => upgrade(email, password, done), cancel);
 
+        public Task<AuthResult> google_async(string id_token, CancellationToken cancel = default) => Calls.wait<AuthResult>(backend_, done => google(id_token, done), cancel);
+
+        public Task<AuthResult> upgrade_google_async(string id_token, CancellationToken cancel = default) => Calls.wait<AuthResult>(backend_, done => upgrade_google(id_token, done), cancel);
+
         public Task<AuthResult> logout_async(CancellationToken cancel = default) => Calls.wait<AuthResult>(backend_, done => logout(done), cancel);
 
         public Task<AuthResult> me_async(CancellationToken cancel = default) => Calls.wait<AuthResult>(backend_, done => me(done), cancel);

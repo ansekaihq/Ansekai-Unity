@@ -58,6 +58,19 @@ namespace ansekai
             return account("auth.upgrade", email, password, done);
         }
 
+        // Sign in with the ID token the game got from Google on its platform, the game must have Google on and the client ID in the panel
+        // A new Google account becomes a player, a player who registered its email gets it
+        public ulong google(string id_token, Action<AuthResult> done)
+        {
+            return send("auth.google", JsonValue.make_object().set("idToken", id_token), done);
+        }
+
+        // Give the guest of this device a Google account, it keeps its id and everything it saved
+        public ulong upgrade_google(string id_token, Action<AuthResult> done)
+        {
+            return send("auth.upgrade", JsonValue.make_object().set("idToken", id_token), done);
+        }
+
         // Sign out, the player is gone from this device even when the server can't be reached
         public ulong logout(Action<AuthResult> done)
         {

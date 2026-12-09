@@ -154,8 +154,10 @@ export function createBridge(web, options = {}) {
             return { player: await client.auth.login(input.email, input.password) };
           case "auth.guest":
             return { player: await client.auth.guest() };
+          case "auth.google":
+            return { player: await client.auth.google(input.idToken) };
           case "auth.upgrade":
-            return { player: await client.auth.upgrade(input.email, input.password) };
+            return { player: input.idToken !== undefined ? await client.auth.upgradeGoogle(input.idToken) : await client.auth.upgrade(input.email, input.password) };
           case "auth.logout":
             await client.auth.logout();
 

@@ -6,7 +6,7 @@ namespace ansekai
         SignedIn = 1,     // register, login or guest gave a session
         SignedOut = 2,    // the game logged out, on the device at once
         SessionEnded = 3, // the server ended it, error says why: "not_signed_in" or "token_expired"
-        Upgraded = 4      // the guest got an email and stays the same player
+        Upgraded = 4      // the guest got an email or Google and stays the same player
     }
 
     public sealed class SessionChange

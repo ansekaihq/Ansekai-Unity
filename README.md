@@ -36,7 +36,7 @@ public class Game : MonoBehaviour
 In **Window > Package Manager** press **+**, choose **Add package from git URL** and enter
 
 ```
-https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.0.3
+https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.1.0
 ```
 
 That tag has the native libraries of every platform inside. The `main` branch has none, install a tag. Then turn on **Unity**, and **Unity WebGL** for a WebGL build, on the **SDK** page of your game in the panel, and copy the game key from the same page.
@@ -56,7 +56,7 @@ A failed call is a result, not an exception: `ok`, `error` (a code like `version
 
 | Module | Through |
 | --- | --- |
-| Accounts and guests | `client.auth`: `register`, `login`, `guest`, `upgrade`, `logout`, `me`, the signed in `player` and `on_session` for every change of it |
+| Accounts and guests | `client.auth`: `register`, `login`, `guest`, `upgrade`, `google`, `upgrade_google`, `logout`, `me`, the signed in `player` and `on_session` for every change of it |
 | Player Data | `client.data`: `get`, `set` (with version checks), `increment`, `list`, `delete` |
 | Cache | `client.cache`: `get`, `set` with a time to live, `set_if_absent`, `increment`, `delete` |
 | Plugins | `client.plugins.call("name", parameters)` runs a Luau function of your game on the server |

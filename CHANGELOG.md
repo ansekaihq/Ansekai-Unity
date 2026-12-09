@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Google sign in: `auth.google(id_token)` signs in with the ID token the game got from Google, `auth.upgrade_google(id_token)` gives a guest the Google account and keeps its id. Both have `_async` twins and work in WebGL builds too. On Ansekai-Native 1.1.0 and the Web SDK 1.1.0.
+
 ## 1.0.3
 
 - The Cube Party sample has a scene, and its code is in the `ansekai.samples` namespace.
