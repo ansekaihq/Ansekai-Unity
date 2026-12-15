@@ -214,6 +214,20 @@ client.realtime.unsubscribe(subscription);
 
 `client.cache` keeps short-lived values with a time to live, for example a daily reward flag. `set_if_absent` writes only when the key is free.
 
+== Content
+
+`client.content` reads the texts in every language and the remote config published on the Content page of the panel, so a game changes them without a new build. Load once at start, then read without waiting:
+
+```csharp
+await client.content.load_device_language_async();
+
+title.text = client.content.text("menu.play");
+price.text = client.content.text("shop.buy", new Dictionary<string, object> { ["price"] = 120 });
+int gems = client.content.get_int("shop.gems", 100);
+```
+
+The device keeps the last version: a start with nothing new is one small request, a start offline gets the kept one. A player gets its own language, then its base like `pt` for `pt-PT`, then the default one of the game. No player has to be signed in.
+
 == Plugins
 
 `client.plugins.call("name", parameters)` runs a Luau function of your game on the server and returns its answer.
@@ -348,6 +362,17 @@ All types are in the `ansekai` namespace.
   ([`set_if_absent(key, value, done, options)`], [Writes only if the key is not set.]),
   ([`increment(key, by, done, options)`], [Adds to a number.]),
   ([`delete(key, done)`], [Deletes a key.]),
+))
+
+== Content
+
+#api((
+  ([`load(language, done)`], [Gets the live version in a language, `null` for the default one. `false` with `no_content` while the game published nothing.]),
+  ([`load_device_language(done)`], [The same in the language of the device.]),
+  ([`text(key, parameters, fallback)`], [A text, `{name}` takes a parameter. A missing key gives the fallback or the key.]),
+  ([`has(key)`], [Whether the version has the text.]),
+  ([`get_bool`, `get_int`, `get_long`, `get_float`, `get_double`, `get_string`, `get_json`], [A value of remote config, the fallback when it is missing or of another type.]),
+  ([`language`, `version`], [What was loaded.]),
 ))
 
 == Plugins

@@ -56,6 +56,30 @@ public class ModuleTests
         return name + "-" + Guid.NewGuid().ToString("N").Substring(0, 10);
     }
 
+    // The tests of the server published texts and config for this game, tr_TR of a device gets tr
+    [SkippableFact]
+    public void content_gives_texts_and_config()
+    {
+        using var client = signed_in();
+        var loaded = finish<bool>(client, done => client.content.load("tr_TR", done));
+
+        Assert.True(loaded.ok && loaded.value, loaded.error);
+        Assert.Equal("tr", client.content.language);
+        Assert.Equal("Oyna", client.content.text("menu.play"));
+        Assert.Equal("50 altına al", client.content.text("shop.buy", new Dictionary<string, object> { ["price"] = 50 }));
+        Assert.Equal("Quit", client.content.text("menu.quit", null, "Quit"));
+        Assert.Equal("menu.quit", client.content.text("menu.quit"));
+        Assert.Equal(120, client.content.get_int("shop.gems", 100));
+        Assert.Equal(90.5, client.content.get_double("match.seconds"));
+        Assert.True(client.content.get_bool("event.winter"));
+        Assert.Equal("fallback", client.content.get_string("shop.gems", "fallback"));
+
+        // The second load gets the same version, from the device after the server said nothing changed
+        var again = finish<bool>(client, done => client.content.load("tr_TR", done));
+
+        Assert.True(again.ok && again.value && client.content.text("menu.play") == "Oyna", again.error);
+    }
+
     [SkippableFact]
     public void data_keeps_values_and_checks_versions()
     {

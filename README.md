@@ -59,6 +59,7 @@ A failed call is a result, not an exception: `ok`, `error` (a code like `version
 | Accounts and guests | `client.auth`: `register`, `login`, `guest`, `upgrade`, `google`, `upgrade_google`, `logout`, `me`, the signed in `player` and `on_session` for every change of it |
 | Player Data | `client.data`: `get`, `set` (with version checks), `increment`, `list`, `delete` |
 | Cache | `client.cache`: `get`, `set` with a time to live, `set_if_absent`, `increment`, `delete` |
+| Content | `client.content`: `load` (or `load_device_language`) the texts and remote config of the Content page, then `text(key, parameters)`, `get_int`, `get_bool`, `get_string` and the others. The device keeps the last version |
 | Plugins | `client.plugins.call("name", parameters)` runs a Luau function of your game on the server |
 | Realtime Database | `client.realtime`: `get`, `set`, `list`, `delete` and `subscribe` for every change under a path |
 | Files | `client.storage`: upload and download bytes or files of the disk, progress and cancel, folders, links |

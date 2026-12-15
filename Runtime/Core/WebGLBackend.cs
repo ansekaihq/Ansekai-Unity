@@ -307,6 +307,15 @@ namespace ansekai
             cancel(request);
         }
 
+        public ulong content(string language, Action<AnsekaiResult> done)
+        {
+            int token = begin(done, false);
+
+            ask("content", JsonValue.make_object().set("token", token).set("language", language));
+
+            return (ulong)token;
+        }
+
         public ulong match(string template_name, string region, Action<AnsekaiResult> done)
         {
             int token = begin(done, false);

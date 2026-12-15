@@ -67,6 +67,11 @@ namespace ansekai
             Calls.wait<Reply<CacheEntry>>(backend_, done => increment(key, by, done, options), cancel);
     }
 
+    public sealed partial class Content
+    {
+        public Task<Reply<bool>> load_async(string language = null, CancellationToken cancel = default) => Calls.wait<Reply<bool>>(backend_, done => load(language, done), cancel);
+    }
+
     public sealed partial class Plugins
     {
         public Task<Reply<JsonValue>> call_async(string name, JsonValue parameters = null, CancellationToken cancel = default) =>

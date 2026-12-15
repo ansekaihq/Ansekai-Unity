@@ -19,6 +19,7 @@ namespace ansekai
             data = new Data(backend_);
             realtime = new Realtime(backend_);
             cache = new Cache(backend_);
+            content = new Content(backend_);
             plugins = new Plugins(backend_);
             storage = new Storage(backend_);
             rooms = new Rooms(backend_);
@@ -51,6 +52,9 @@ namespace ansekai
 
         // Values that go away: counters, locks, what a server shares for a while
         public Cache cache { get; }
+
+        // Texts in every language and remote config, published on the panel without a new build
+        public Content content { get; }
 
         // Code of the game that runs on the server
         public Plugins plugins { get; }

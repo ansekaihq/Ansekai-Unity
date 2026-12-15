@@ -138,6 +138,9 @@ namespace ansekai
         public static extern void ansekai_cancel_transfer(IntPtr client, ulong request);
 
         [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_content(IntPtr client, IntPtr language, ResultCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
         public static extern ulong ansekai_match(IntPtr client, IntPtr template_name, IntPtr region, ResultCallback callback, IntPtr user);
 
         [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]

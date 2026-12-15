@@ -46,6 +46,9 @@ namespace ansekai
 
         void cancel_transfer(ulong request);
 
+        // The texts and remote config the panel published in a language, kept on the device until a new version comes
+        ulong content(string language, Action<AnsekaiResult> done);
+
         // Rooms. match waits in line, the answer holds the room; every event of a joined room goes to its listener through poll
         ulong match(string template_name, string region, Action<AnsekaiResult> done);
 

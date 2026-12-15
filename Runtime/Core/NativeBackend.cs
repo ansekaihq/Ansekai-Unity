@@ -225,6 +225,11 @@ namespace ansekai
             }
         }
 
+        public ulong content(string language, Action<AnsekaiResult> done)
+        {
+            return with_text(language, null, (asked, unused) => begin(done, false, user => Native.ansekai_content(client_, asked, callback_, user)));
+        }
+
         public ulong match(string template_name, string region, Action<AnsekaiResult> done)
         {
             return with_text(template_name, region, (name, where) => begin(done, false, user => Native.ansekai_match(client_, name, where, callback_, user)));

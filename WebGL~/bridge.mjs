@@ -205,6 +205,17 @@ export function createBridge(web, options = {}) {
       subscriptions.delete(id);
     },
 
+    // The bundle the native SDK gives, the Web SDK keeps it on the device the same way
+    content({ token, language }) {
+      run(token, async () => {
+        if (!(await client.content.load(language || undefined))) {
+          throw new AnsekaiError("no_content", 404);
+        }
+
+        return { version: client.content.version, language: client.content.language, texts: client.content.texts, config: client.content.configs };
+      });
+    },
+
     match({ token, template, region }) {
       run(token, (signal) => client.rooms.match(template, { region: region || undefined, signal }));
       pending.get(token).matching = true;

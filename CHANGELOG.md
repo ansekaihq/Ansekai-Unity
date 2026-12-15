@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Content: `client.content.load(language)` and `load_device_language()` get the texts and remote config the panel published, `text(key, parameters)` and `get_int`, `get_bool`, `get_string` and the others read them, with `_async` twins. Needs `ansekai_content` of Ansekai-Native; WebGL builds need the jslib built again on a Web SDK that has `content`.
+
 ## 1.1.0
 
 - Google sign in: `auth.google(id_token)` signs in with the ID token the game got from Google, `auth.upgrade_google(id_token)` gives a guest the Google account and keeps its id. Both have `_async` twins and work in WebGL builds too. On Ansekai-Native 1.1.0 and the Web SDK 1.1.0.
