@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
-- Content: `client.content.load(language)` and `load_device_language()` get the texts and remote config the panel published, `text(key, parameters)` and `get_int`, `get_bool`, `get_string` and the others read them, with `_async` twins. Needs `ansekai_content` of Ansekai-Native; WebGL builds need the jslib built again on a Web SDK that has `content`.
+- Content: `client.content.load(language)` and `load_device_language()` get the texts and remote config the panel published, `text(key, parameters)` and `get_int`, `get_bool`, `get_string` and the others read them, with `_async` twins. Works in WebGL builds too. On Ansekai-Native 1.2.0 and the Web SDK 1.2.0.
 
 ## 1.1.0
 
