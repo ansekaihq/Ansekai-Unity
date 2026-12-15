@@ -140,10 +140,18 @@ namespace UnityEngine
         public static void Label(Rect position, string text) { }
     }
 
+    public enum SystemLanguage
+    {
+        Afrikaans, Arabic, Basque, Belarusian, Bulgarian, Catalan, Chinese, Czech, Danish, Dutch, English, Estonian, Faroese, Finnish, French, German, Greek,
+        Hebrew, Hungarian, Icelandic, Indonesian, Italian, Japanese, Korean, Latvian, Lithuanian, Norwegian, Polish, Portuguese, Romanian, Russian, SerboCroatian,
+        Slovak, Slovenian, Spanish, Swedish, Thai, Turkish, Ukrainian, Vietnamese, ChineseSimplified, ChineseTraditional, Unknown
+    }
+
     public static class Application
     {
         public static string persistentDataPath => "";
         public static bool runInBackground { get; set; }
+        public static SystemLanguage systemLanguage => SystemLanguage.English;
     }
 }
 
