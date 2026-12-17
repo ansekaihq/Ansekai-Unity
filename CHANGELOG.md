@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CI: the workflows only read by default, a job that publishes asks for more itself, and no checkout leaves its token for the steps after it, so a script of a dependency can't take it. The tag of the package is pushed with the token of the job named in that step alone.
+
 ## 1.2.0
 
 - Content: `client.content.load(language)` and `load_device_language()` get the texts and remote config the panel published, `text(key, parameters)` and `get_int`, `get_bool`, `get_string` and the others read them, with `_async` twins. Works in WebGL builds too. On Ansekai-Native 1.2.0 and the Web SDK 1.2.0.

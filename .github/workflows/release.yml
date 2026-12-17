@@ -10,6 +10,10 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# Read only, a job that writes asks for it on its own
+permissions:
+  contents: read
+
 jobs:
   package:
     name: Package
@@ -20,6 +24,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -81,6 +87,7 @@ jobs:
           git add -f package.json Runtime
           git commit -m "chore: put the libraries of Ansekai Native $NATIVE_TAG in the package of $version"
           git tag "upm/v$version"
-          git push origin "upm/v$version"
+          # The checkout keeps no token for the steps before this one, the push names it here alone
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "upm/v$version"
           gh release create "$GITHUB_REF_NAME" "$TARBALL" --title "Ansekai for Unity $version" \
             --notes "The package made with the libraries of Ansekai Native $NATIVE_TAG. Install from git: \`https://github.com/ansekaihq/Ansekai-Unity.git#upm/v$version\`"
