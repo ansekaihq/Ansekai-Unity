@@ -21,7 +21,7 @@ namespace ansekai
         // More roots to trust in PEM, for a server with a certificate of its own
         public string ca_pem;
 
-        // Skips the certificate check, only for a server on your own machine
+        // Skips the certificate check of a server on this machine, localhost and 127.x; any other host is always checked
         public bool insecure_tls;
     }
 }
