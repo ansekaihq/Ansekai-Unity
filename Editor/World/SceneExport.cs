@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace ansekai.editor
 {
     // Ansekai > Export Scene: the still collision of the open scenes goes to the Worlds of the game as a locked world, a new export is its next version
-    // Every enabled collider that isn't a trigger and has no Rigidbody goes in, one under AnsekaiIgnore or AnsekaiSync stays out
+    // Every enabled collider that isn't a trigger and has no Rigidbody goes in, one under AnsekaiIgnore stays out
+    // An object with AnsekaiSync of the authority Server goes in as an object that moves, with its key; one of a player stays out
     sealed class SceneExport : EditorWindow
     {
         // The deploy key is a secret, it stays in the preferences of this machine and never in the project
@@ -69,7 +71,7 @@ namespace ansekai.editor
             var skipped = new List<string>();
             var world = gather(skipped);
 
-            if (world.bodies == 0)
+            if (world.bodies == 0 && world.objects == 0)
             {
                 status_ = "The open scenes have no still collider.";
                 return;
@@ -85,7 +87,8 @@ namespace ansekai.editor
             {
                 var answer = await WorldUpload.send(url_.Trim(), game_id_.Trim(), deploy_key_.Trim(), name_.Trim(), world.to_bytes(source));
 
-                status_ = name_.Trim() + " v" + answer["version"].as_long() + ": " + answer["world"]["bodies"].as_long() + " bodies, " + answer["world"]["triangles"].as_long() + " triangles." +
+                status_ = name_.Trim() + " v" + answer["version"].as_long() + ": " + answer["world"]["bodies"].as_long() + " bodies, " + world.objects + " that move, " +
+                          answer["world"]["triangles"].as_long() + " triangles." +
                           (skipped.Count > 0 ? "\nLeft out: " + string.Join(", ", skipped) : "");
             }
             catch (WorldUploadException error)
@@ -111,6 +114,7 @@ namespace ansekai.editor
             for (int index = 0; index < SceneManager.sceneCount; index++)
             {
                 var scene = SceneManager.GetSceneAt(index);
+            var keys = new HashSet<string>();
 
                 if (!scene.isLoaded)
                 {
@@ -121,8 +125,35 @@ namespace ansekai.editor
                 {
                     foreach (var collider in root.GetComponentsInChildren<Collider>(false))
                     {
-                        if (!collider.enabled || collider.isTrigger || collider.attachedRigidbody != null || collider is CharacterController || collider is WheelCollider ||
-                            collider.GetComponentInParent<AnsekaiIgnore>(true) != null || collider.GetComponentInParent<AnsekaiSync>(true) != null)
+                        if (!collider.enabled || collider.isTrigger || collider is CharacterController || collider is WheelCollider || collider.GetComponentInParent<AnsekaiIgnore>(true) != null)
+                        {
+                            continue;
+                        }
+
+                        // An object that moves is its first collider, around which the server moves its body
+                        var sync = collider.GetComponentInParent<AnsekaiSync>(true);
+
+                        if (sync != null)
+                        {
+                            if (sync.authority == AnsekaiSync.Authority.Server && sync.gameObject == collider.gameObject && sync.GetComponent<Collider>() == collider)
+                            {
+                                var rigid = sync.GetComponent<Rigidbody>();
+                                var moving = new Moving { key = unique_key(sync, keys), kinematic = rigid == null || rigid.isKinematic, mass = rigid != null ? rigid.mass : 1 };
+
+                                try
+                                {
+                                    add(world, collider, skipped, moving);
+                                }
+                                catch (ArgumentException error)
+                                {
+                                    skipped.Add(collider.name + " (" + error.Message + ")");
+                                }
+                            }
+
+                            continue;
+                        }
+
+                        if (collider.attachedRigidbody != null)
                         {
                             continue;
                         }
@@ -142,7 +173,27 @@ namespace ansekai.editor
             return world;
         }
 
-        static void add(WorldFile world, Collider collider, List<string> skipped)
+        // A key of its own for each object of the server: a copy made in the editor has the key of the one it was copied from, it gets another
+        static string unique_key(AnsekaiSync sync, HashSet<string> keys)
+        {
+            string key = sync.key;
+
+            if (string.IsNullOrEmpty(key) || keys.Contains(key))
+            {
+                key = Guid.NewGuid().ToString("N").Substring(0, 12);
+
+                var serialized = new SerializedObject(sync);
+
+                serialized.FindProperty("key_").stringValue = key;
+                serialized.ApplyModifiedProperties();
+                EditorSceneManager.MarkSceneDirty(sync.gameObject.scene);
+            }
+
+            keys.Add(key);
+            return key;
+        }
+
+        static void add(WorldFile world, Collider collider, List<string> skipped, Moving moving = null)
         {
             var place = collider.transform;
             Vector3 scale = place.lossyScale;
@@ -158,10 +209,10 @@ namespace ansekai.editor
             switch (collider)
             {
                 case BoxCollider box:
-                    world.box(name, place.TransformPoint(box.center).to_vec3(), place.rotation.to_quat(), (Vector3.Scale(box.size, size) / 2).to_vec3(), surface);
+                    world.box(name, place.TransformPoint(box.center).to_vec3(), place.rotation.to_quat(), (Vector3.Scale(box.size, size) / 2).to_vec3(), surface, moving);
                     break;
                 case SphereCollider sphere:
-                    world.sphere(name, place.TransformPoint(sphere.center).to_vec3(), place.rotation.to_quat(), sphere.radius * Mathf.Max(size.x, Mathf.Max(size.y, size.z)), surface);
+                    world.sphere(name, place.TransformPoint(sphere.center).to_vec3(), place.rotation.to_quat(), sphere.radius * Mathf.Max(size.x, Mathf.Max(size.y, size.z)), surface, moving);
                     break;
                 case CapsuleCollider capsule:
                 {
@@ -174,19 +225,24 @@ namespace ansekai.editor
 
                     if (half < 0.001f)
                     {
-                        world.sphere(name, center.to_vec3(), turn.to_quat(), radius, surface);
+                        world.sphere(name, center.to_vec3(), turn.to_quat(), radius, surface, moving);
                     }
                     else
                     {
-                        world.capsule(name, center.to_vec3(), turn.to_quat(), radius, half, surface);
+                        world.capsule(name, center.to_vec3(), turn.to_quat(), radius, half, surface, moving);
                     }
 
                     break;
                 }
                 case MeshCollider mesh:
-                    add_mesh(world, mesh, surface, skipped);
+                    add_mesh(world, mesh, surface, skipped, moving);
                     break;
                 case TerrainCollider terrain:
+                    if (moving != null)
+                    {
+                        throw new ArgumentException("a terrain can't move");
+                    }
+
                     add_terrain(world, terrain, surface);
                     break;
                 default:
@@ -196,7 +252,7 @@ namespace ansekai.editor
         }
 
         // A mesh is kept from the place of its object, scaled; a convex one of up to 256 points is a hull, a bigger one goes in as its triangles
-        static void add_mesh(WorldFile world, MeshCollider collider, Surface surface, List<string> skipped)
+        static void add_mesh(WorldFile world, MeshCollider collider, Surface surface, List<string> skipped, Moving moving)
         {
             var mesh = collider.sharedMesh;
 
@@ -217,8 +273,13 @@ namespace ansekai.editor
 
             if (collider.convex && vertices.Count <= WorldFile.kMaxConvexPoints)
             {
-                world.convex(collider.name, place.position.to_vec3(), place.rotation.to_quat(), vertices, surface);
+                world.convex(collider.name, place.position.to_vec3(), place.rotation.to_quat(), vertices, surface, moving);
                 return;
+            }
+
+            if (moving != null)
+            {
+                throw new ArgumentException("a mesh that moves must be convex, of " + WorldFile.kMaxConvexPoints + " points at most");
             }
 
             var indices = new List<int>(mesh.triangles);

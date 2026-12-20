@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Objects of the server: `AnsekaiSync` has the authority Server for an object placed in the scene, like a ball or a door, with a key the editor gives it. Export Scene sends it with the world as an object that moves, a room moves it with physics and every client draws it; a player that touches it holds it and moves it with the physics of Unity until the room takes it back. `RoomEventType.SyncAuthority` says who holds one, `WorldFile` writes objects that move with `Moving`.
+
 ## 1.3.0
 
 - On Ansekai-Native 1.3.0, with its synced objects.

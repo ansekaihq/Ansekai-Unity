@@ -138,6 +138,73 @@ public class SyncTests
         Assert.False(watched.sync_sample(hero, watched.render_time(0), out _));
     }
 
+    // ANSEKAI_SYNC_OBJECTS_TEMPLATE names a template whose world has a floor at y 0 and a ball of key "ball" on it at x 0
+    [SkippableFact]
+    public void a_touch_gives_the_player_the_ball_of_the_world_and_the_server_takes_it_back()
+    {
+        string template = Environment.GetEnvironmentVariable("ANSEKAI_SYNC_OBJECTS_TEMPLATE");
+
+        Skip.IfNot(TestLibrary.available && !string.IsNullOrEmpty(template) && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ANSEKAI_URL")), "ANSEKAI_SYNC_OBJECTS_TEMPLATE names no template with objects");
+
+        using var alice = guest();
+        var both = new[] { alice };
+        Reply<RoomInfo> made = null;
+
+        alice.rooms.create(template, reply => made = reply);
+        until(both, () => made != null);
+        Assert.True(made.ok, made.error);
+
+        var events = new List<RoomEvent>();
+        var room = alice.rooms.join(made.value.id, events.Add);
+
+        // The ball of the world comes with its key and the authority of the server
+        until(both, () => events.Any(item => item.type == RoomEventType.SyncSpawned && item.data["key"].as_string() == "ball"));
+
+        var spawned = events.First(item => item.type == RoomEventType.SyncSpawned && item.data["key"].as_string() == "ball").data;
+        uint ball = (uint)spawned["object"].as_long();
+
+        Assert.Equal("server", spawned["authority"].as_string());
+        Assert.False(room.sync_move(ball, new Vec3(0, 0.5f, 0), Quat.identity), "nobody moves an object of the server");
+
+        Reply<uint> hero = null;
+
+        room.sync_spawn(new SyncOptions { prefab = "Hero", center = new Vec3(0, 0.9f, 0), max_speed = 8, position = new Vec3(-3, 0, 0) }, reply => hero = reply);
+        until(both, () => hero != null);
+        Assert.True(hero.ok, hero.error);
+
+        // The hero walks into the ball, the touch makes it hers to move
+        float at = -3;
+        var watch = Stopwatch.StartNew();
+
+        while (!events.Any(item => item.type == RoomEventType.SyncAuthority) && watch.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            at = Math.Min(at + 0.13f, 0);
+            room.sync_move(hero.value, new Vec3(at, 0, 0), Quat.identity);
+            Thread.Sleep(33);
+            alice.poll();
+        }
+
+        var given = events.First(item => item.type == RoomEventType.SyncAuthority);
+
+        Assert.Equal(ball, (uint)given.data["object"].as_long());
+        Assert.Equal(alice.auth.player.id, given.data["owner"].as_string());
+        Assert.True(room.sync_move(ball, new Vec3(0.2f, 0.5f, 0), Quat.identity), "she moves the ball she holds");
+
+        // She walks away, a second after her last touch the server has it again and her moves of it stop
+        while (events.Count(item => item.type == RoomEventType.SyncAuthority) < 2 && watch.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            at = Math.Max(at - 0.2f, -4);
+            room.sync_move(hero.value, new Vec3(at, 0, 0), Quat.identity);
+            Thread.Sleep(33);
+            alice.poll();
+        }
+
+        var back = events.Last(item => item.type == RoomEventType.SyncAuthority);
+
+        Assert.True(back.data["owner"].is_null, "the server has the ball again");
+        Assert.False(room.sync_move(ball, new Vec3(0, 0.5f, 0), Quat.identity));
+    }
+
     [SkippableFact]
     public void a_room_in_json_has_no_synced_objects()
     {

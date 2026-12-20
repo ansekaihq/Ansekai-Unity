@@ -78,6 +78,28 @@ public class WorldTests
     }
 
     [Fact]
+    public void an_object_that_moves_goes_with_its_key_apart_from_the_still_bodies()
+    {
+        var world = new WorldFile();
+
+        world.box("Floor", new Vec3(0, -0.5f, 0), Quat.identity, new Vec3(10, 0.5f, 10));
+        world.sphere("Ball", new Vec3(1, 2, 3), Quat.identity, 0.5f, null, new Moving { key = "ball", mass = 2 });
+        world.box("Door", new Vec3(4, 1, 0), Quat.identity, new Vec3(0.25f, 1, 1), null, new Moving { key = "door", kinematic = true });
+
+        var (json, _) = read(world.to_bytes(source));
+
+        Assert.Equal(1, world.bodies);
+        Assert.Equal(2, world.objects);
+        Assert.Equal(1, json["bodies"].count);
+        Assert.Equal("ball", json["objects"][0]["key"].as_string());
+        Assert.Equal("dynamic", json["objects"][0]["motion"].as_string());
+        Assert.Equal(2, json["objects"][0]["mass"].as_number(), 5);
+        Assert.Equal(-3, json["objects"][0]["position"][2].as_number(), 5);
+        Assert.Equal("kinematic", json["objects"][1]["motion"].as_string());
+        Assert.Throws<ArgumentException>(() => world.sphere("Nameless", new Vec3(0, 0, 0), Quat.identity, 1, null, new Moving()));
+    }
+
+    [Fact]
     public void a_convex_has_at_most_256_points()
     {
         Assert.Throws<ArgumentException>(() => new WorldFile().convex("Rock", new Vec3(0, 0, 0), Quat.identity, new Vec3[257]));
@@ -99,6 +121,7 @@ public class WorldTests
         world.sphere("Rock", new Vec3(-3, 0, 2), Quat.identity, 1);
         world.convex("Ramp", new Vec3(0, 0, -6), Quat.identity, new[] { new Vec3(-1, 0, 0), new Vec3(1, 0, 0), new Vec3(-1, 0, 2), new Vec3(1, 0, 2), new Vec3(-1, 1, 2), new Vec3(1, 1, 2) });
         world.heightfield("Hills", new Vec3(-20, 0, -20), 4, 2, 2, new float[4, 4]);
+        world.sphere("Ball", new Vec3(0, 0.5f, 0), Quat.identity, 0.5f, null, new Moving { key = "ball" });
 
         var first = await WorldUpload.send(url, game, key, "Unity Arena", world.to_bytes(source));
 

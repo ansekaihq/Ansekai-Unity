@@ -54,6 +54,12 @@ namespace ansekai
             client_ = null;
         }
 
+        // The id of the player signed in on the client of the newest AnsekaiBehaviour, null without one
+        internal static string player_id()
+        {
+            return current_ != null && current_.client_ != null ? current_.client_.auth.player?.id : null;
+        }
+
         // A prefab for a synced object of another player: one of Synced Prefabs of the newest AnsekaiBehaviour, or one in a Resources folder
         internal static GameObject find_prefab(string name)
         {

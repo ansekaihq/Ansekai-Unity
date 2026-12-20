@@ -12,6 +12,14 @@ namespace ansekai.editor
         public float restitution;
     }
 
+    // An object of the world that moves: the server moves it with physics, or the code of the room moves it like a door or a lift
+    public sealed class Moving
+    {
+        public string key;      // The id its editor gave it, a client finds its object by it
+        public bool kinematic;  // Only the code moves it
+        public float mass = 1;
+    }
+
     // The file of a world, docs/worlds.md of Ansekai: "AWLD", the format, the size of the JSON, the JSON, zeros up to 4 bytes, then the data
     // Every place comes on the axes of Unity and goes in on those of the server: z changes its sign, so do x and y of a rotation, and a triangle is wound the other way
     // It has no reference to Unity, so it is tested outside the editor
@@ -20,6 +28,7 @@ namespace ansekai.editor
         public const int kMaxConvexPoints = 256;
 
         readonly JsonValue bodies_ = JsonValue.make_array();
+        readonly JsonValue objects_ = JsonValue.make_array();
         readonly MemoryStream data_ = new MemoryStream();
         readonly BinaryWriter writer_;
 
@@ -32,31 +41,34 @@ namespace ansekai.editor
 
         public long triangles { get; private set; }
 
-        public void box(string name, Vec3 position, Quat rotation, Vec3 half_extents, Surface surface = null)
+        public int objects { get; private set; }
+
+        // With moving, the body is an object of the world that moves instead of a still one
+        public void box(string name, Vec3 position, Quat rotation, Vec3 half_extents, Surface surface = null, Moving moving = null)
         {
-            add(name, position, rotation, surface, JsonValue.make_object().set("type", "box").set("halfExtents", numbers(half_extents.x, half_extents.y, half_extents.z)));
+            add(name, position, rotation, surface, JsonValue.make_object().set("type", "box").set("halfExtents", numbers(half_extents.x, half_extents.y, half_extents.z)), moving);
         }
 
-        public void sphere(string name, Vec3 position, Quat rotation, float radius, Surface surface = null)
+        public void sphere(string name, Vec3 position, Quat rotation, float radius, Surface surface = null, Moving moving = null)
         {
-            add(name, position, rotation, surface, JsonValue.make_object().set("type", "sphere").set("radius", radius));
+            add(name, position, rotation, surface, JsonValue.make_object().set("type", "sphere").set("radius", radius), moving);
         }
 
         // Along y, half_height is half of its straight part
-        public void capsule(string name, Vec3 position, Quat rotation, float radius, float half_height, Surface surface = null)
+        public void capsule(string name, Vec3 position, Quat rotation, float radius, float half_height, Surface surface = null, Moving moving = null)
         {
-            add(name, position, rotation, surface, JsonValue.make_object().set("type", "capsule").set("radius", radius).set("halfHeight", half_height));
+            add(name, position, rotation, surface, JsonValue.make_object().set("type", "capsule").set("radius", radius).set("halfHeight", half_height), moving);
         }
 
         // The hull of the points, from the place of the body and scaled already
-        public void convex(string name, Vec3 position, Quat rotation, IReadOnlyList<Vec3> points, Surface surface = null)
+        public void convex(string name, Vec3 position, Quat rotation, IReadOnlyList<Vec3> points, Surface surface = null, Moving moving = null)
         {
             if (points.Count > kMaxConvexPoints)
             {
                 throw new ArgumentException("a convex has at most " + kMaxConvexPoints + " points");
             }
 
-            add(name, position, rotation, surface, JsonValue.make_object().set("type", "convex").set("points", vectors(points)));
+            add(name, position, rotation, surface, JsonValue.make_object().set("type", "convex").set("points", vectors(points)), moving);
         }
 
         // Triangles of the vertices, three indices each, from the place of the body and scaled already
@@ -116,7 +128,14 @@ namespace ansekai.editor
         // The whole file, source says where it came from: {"engine", "version", "scene"}
         public byte[] to_bytes(JsonValue source)
         {
-            byte[] text = Encoding.UTF8.GetBytes(JsonValue.make_object().set("bodies", bodies_).set("source", source).to_json());
+            var document = JsonValue.make_object().set("bodies", bodies_).set("source", source);
+
+            if (objects > 0)
+            {
+                document.set("objects", objects_);
+            }
+
+            byte[] text = Encoding.UTF8.GetBytes(document.to_json());
             var file = new MemoryStream();
             var writer = new BinaryWriter(file);
 
@@ -135,7 +154,7 @@ namespace ansekai.editor
             return file.ToArray();
         }
 
-        void add(string name, Vec3 position, Quat rotation, Surface surface, JsonValue shape)
+        void add(string name, Vec3 position, Quat rotation, Surface surface, JsonValue shape, Moving moving = null)
         {
             var body = JsonValue.make_object()
                 .set("name", name ?? "")
@@ -146,6 +165,18 @@ namespace ansekai.editor
             if (surface != null)
             {
                 body.set("friction", surface.friction).set("restitution", surface.restitution);
+            }
+
+            if (moving != null)
+            {
+                if (string.IsNullOrEmpty(moving.key))
+                {
+                    throw new ArgumentException("an object that moves needs its key");
+                }
+
+                objects_.add(body.set("key", moving.key).set("motion", moving.kinematic ? "kinematic" : "dynamic").set("mass", moving.mass));
+                objects++;
+                return;
             }
 
             bodies_.add(body);

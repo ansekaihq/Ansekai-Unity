@@ -114,7 +114,8 @@ namespace ansekai
         Failed = 7,  // Joining didn't work, error says why
         SyncSpawned = 8,   // data is {"object", "owner", "prefab", "data", "position", "rotation"}: an object of another player, draw it with Room.sync_sample
         SyncDespawned = 9, // data is {"object"}: it is gone, also when its player left
-        SyncCorrected = 10 // data is {"object", "position", "rotation", "velocity"}: the room took a move of one of yours back, put it there
+        SyncCorrected = 10, // data is {"object", "position", "rotation", "velocity"}: the room took a move of one of yours back, put it there
+        SyncAuthority = 11  // data is {"object", "owner", "epoch", "position", "rotation", "velocity"}: who holds an object of the world now, null for the server
     }
 
     public sealed class RoomEvent

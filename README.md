@@ -80,9 +80,12 @@ Put **AnsekaiSync** on a prefab a player makes while the game runs, like its cha
 | `Max Speed` | Meters a second at most, 0 checks no speed |
 | `Step` and `Skin` | Stairs as high as the step and a wall as close as the skin are no hit |
 | `Only Mine` | Turned off on the copies of others, like the script that reads the keys or a camera |
+| `Authority` and `Key` | Player for what a player makes, Server for an object of the scene; the key of one of the server comes from the editor |
 | `data` and `on_corrected` | JSON the copies get, and the moment the room put the object back |
 
-Synced objects need the binary format of rooms, the default of `rooms.join`, and the native SDK: a WebGL build has none yet. An object placed in the scene would be made by every client for itself, so give the component to what a player makes; objects every client shares and the server moves come next. `Room` has the same as calls, `sync_spawn`, `sync_move`, `sync_sample` and `sync_despawn`, with places on the axes of the server, `to_server_axes` turns those of Unity.
+An object placed in the scene that every client shares, like a ball, a crate or a door, gets **AnsekaiSync** with the authority **Server**. The editor gives it a key, and Export Scene sends it with the world as an object that moves: dynamic with a Rigidbody that isn't kinematic, kinematic otherwise, so the code of the room moves it like a door with `ansekai.room.world:object(key):moveTo`. In a room the server moves it with physics and every client draws it. A player whose object touches a dynamic one holds it for a while: its Rigidbody moves it with the physics of Unity at once on that client, the server checks those moves like any other, and a second after the last touch the server moves it again. `is_held` says when this player holds it.
+
+Synced objects need the binary format of rooms, the default of `rooms.join`, and the native SDK: a WebGL build has none yet. `Room` has the same as calls, `sync_spawn`, `sync_move`, `sync_sample` and `sync_despawn`, with places on the axes of the server, `to_server_axes` turns those of Unity.
 
 ## WebGL
 

@@ -90,6 +90,15 @@ namespace ansekai
                     }
 
                     break;
+                case RoomEventType.SyncAuthority:
+                    if (objects_.TryGetValue(sync_object, out var held) && held != null && held.authority == AnsekaiSync.Authority.Server)
+                    {
+                        string owner = change.data["owner"].as_string();
+
+                        held.authority_changed(owner != null && owner == AnsekaiBehaviour.player_id(), SyncPose.from_json(change.data));
+                    }
+
+                    break;
                 case RoomEventType.SyncCorrected:
                     if (objects_.TryGetValue(sync_object, out var mine) && mine != null && mine.is_mine)
                     {
@@ -111,6 +120,21 @@ namespace ansekai
         {
             if (objects_.ContainsKey(sync_object))
             {
+                return;
+            }
+
+            // An object of the server is in the scene already, its key finds it
+            if (data["authority"].as_string() == "server")
+            {
+                var placed = AnsekaiSync.placed(data["key"].as_string());
+
+                if (placed == null && missing_.Add("key " + data["key"].as_string()))
+                {
+                    Debug.LogWarning("Ansekai: the world of the room has an object of key \"" + data["key"].as_string() + "\" this scene has no AnsekaiSync of, export the scene again");
+                }
+
+                placed?.bind_world(this, sync_object);
+                objects_[sync_object] = placed;
                 return;
             }
 

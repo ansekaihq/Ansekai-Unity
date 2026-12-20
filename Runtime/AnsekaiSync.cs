@@ -8,9 +8,23 @@ namespace ansekai
     // make the prefab of the same name and move it smoothly. In a room whose template has a world the server checks every move against it: a way through
     // a wall, a place inside one, too much speed or a jump is taken back and the object is put where the server last accepted it
     // The shape the server checks with comes from a CharacterController, a CapsuleCollider, a SphereCollider or a BoxCollider of the object
+    // With the authority Server it is an object placed in the scene, like a ball or a door: Export Scene sends it with the world and the server moves
+    // it with physics; a player that touches it holds it for a while and moves it with the physics of Unity, the server checks those moves too
     [DisallowMultipleComponent]
     public sealed class AnsekaiSync : MonoBehaviour
     {
+        public enum Authority
+        {
+            Player, // A player makes it while the game runs and moves it
+            Server  // It is in the scene, the server moves it
+        }
+
+        [Tooltip("Player: an object a player makes and moves, like its character. Server: an object of the scene the server moves, like a ball or a door")]
+        [SerializeField] Authority authority_ = Authority.Player;
+
+        [Tooltip("The id the editor gives an object of the server, the same in every build; a client finds its object by it")]
+        [SerializeField] string key_ = "";
+
         [Tooltip("What other clients make for it, a prefab in Synced Prefabs of AnsekaiBehaviour or in a Resources folder. Empty is the name of this object")]
         [SerializeField] string prefab_ = "";
 
@@ -33,8 +47,20 @@ namespace ansekai
         uint object_;
         bool copy_;
         bool spawning_;
+        bool held_;          // An object of the server this player holds now, it moves it with its own physics
+        bool was_kinematic_; // How the Rigidbody of an object of the server was before a room drew it
         float retry_at_;
         Vector3 last_position_;
+
+        // The objects of the server in the open scenes, by key: a room finds them here
+        static readonly System.Collections.Generic.Dictionary<string, AnsekaiSync> placed_ = new System.Collections.Generic.Dictionary<string, AnsekaiSync>();
+
+        public Authority authority => authority_;
+
+        public string key => key_;
+
+        // True while this player holds an object of the server
+        public bool is_held => held_;
 
         // The number the room gave the object, 0 before it did
         public uint sync_object => object_;
@@ -51,8 +77,60 @@ namespace ansekai
         // The room took a move back and put the object where it says, after the object was moved there
         public event Action<AnsekaiSync> on_corrected;
 
+#if UNITY_EDITOR
+        // An object of the server gets its key once, it stays with the scene; Export Scene gives a copy of an object a key of its own
+        void OnValidate()
+        {
+            if (authority_ == Authority.Server && string.IsNullOrEmpty(key_))
+            {
+                key_ = Guid.NewGuid().ToString("N").Substring(0, 12);
+            }
+        }
+#endif
+
+        void OnEnable()
+        {
+            if (authority_ == Authority.Server && !string.IsNullOrEmpty(key_))
+            {
+                placed_[key_] = this;
+            }
+        }
+
+        void OnDisable()
+        {
+            if (authority_ == Authority.Server && placed_.TryGetValue(key_, out var found) && found == this)
+            {
+                placed_.Remove(key_);
+            }
+        }
+
+        internal static AnsekaiSync placed(string key)
+        {
+            return key != null && placed_.TryGetValue(key, out var found) && found != null ? found : null;
+        }
+
         void LateUpdate()
         {
+            if (authority_ == Authority.Server)
+            {
+                // Before a room has it the scene plays on its own; held, its moves go every frame; otherwise it is where the server says
+                if (room_ == null)
+                {
+                    return;
+                }
+
+                if (held_)
+                {
+                    send_held();
+                }
+                else
+                {
+                    draw();
+                }
+
+                return;
+            }
+
             if (copy_)
             {
                 draw();
@@ -183,6 +261,14 @@ namespace ansekai
             Vector3 position = pose.position.from_server_axes();
             Quaternion rotation = pose.rotation.from_server_axes();
 
+            // The room checks the body of an object of the server, the object sits around it
+            if (authority_ == Authority.Server && TryGetComponent(out Collider collider))
+            {
+                body_of(collider, out Vector3 offset, out Quaternion turn);
+                rotation *= Quaternion.Inverse(turn);
+                position -= rotation * offset;
+            }
+
             if (TryGetComponent(out CharacterController controller) && controller.enabled)
             {
                 controller.enabled = false;
@@ -237,19 +323,123 @@ namespace ansekai
         {
             if (room_.room.ended)
             {
-                Destroy(gameObject);
+                room_ended();
                 return;
             }
 
             if (room_.room.sync_sample(object_, room_.room.render_time(delay_), out SyncPose pose))
             {
-                transform.SetPositionAndRotation(pose.position.from_server_axes(), pose.rotation.from_server_axes());
+                place_body(pose.position.from_server_axes(), pose.rotation.from_server_axes());
             }
         }
 
-        // A copy goes with its room, an own object goes to the next room this player joins
+        // The pose of the body of an object of the server, the center of its collider: the server knows that, the object may have its center elsewhere
+        public static void body_of(Collider collider, out Vector3 offset, out Quaternion turn)
+        {
+            offset = Vector3.zero;
+            turn = Quaternion.identity;
+
+            switch (collider)
+            {
+                case BoxCollider box:
+                    offset = box.center;
+                    break;
+                case SphereCollider sphere:
+                    offset = sphere.center;
+                    break;
+                case CapsuleCollider capsule:
+                    offset = capsule.center;
+                    // The capsule of the server stands along y, one of Unity along x or z is turned to it
+                    turn = capsule.direction == 0 ? Quaternion.Euler(0, 0, 90) : capsule.direction == 2 ? Quaternion.Euler(90, 0, 0) : Quaternion.identity;
+                    break;
+            }
+
+            offset = Vector3.Scale(offset, collider.transform.lossyScale);
+        }
+
+        void pose_of_body(out Vector3 position, out Quaternion rotation)
+        {
+            position = transform.position;
+            rotation = transform.rotation;
+
+            if (TryGetComponent(out Collider collider))
+            {
+                body_of(collider, out Vector3 offset, out Quaternion turn);
+                position += rotation * offset;
+                rotation *= turn;
+            }
+        }
+
+        void place_body(Vector3 position, Quaternion rotation)
+        {
+            if (authority_ == Authority.Server && TryGetComponent(out Collider collider))
+            {
+                body_of(collider, out Vector3 offset, out Quaternion turn);
+                rotation *= Quaternion.Inverse(turn);
+                position -= rotation * offset;
+            }
+
+            transform.SetPositionAndRotation(position, rotation);
+        }
+
+        // A room has an object of the server: it is drawn from the snapshots and its own physics wait, unless this player holds it
+        internal void bind_world(SyncRoom room, uint sync_object)
+        {
+            room_ = room;
+            object_ = sync_object;
+            held_ = false;
+
+            if (TryGetComponent(out Rigidbody body))
+            {
+                was_kinematic_ = body.isKinematic;
+                body.isKinematic = true;
+            }
+        }
+
+        // Who holds it now: this player moves it with the physics of Unity from where the room says, anyone else and it is drawn again
+        internal void authority_changed(bool mine, SyncPose pose)
+        {
+            held_ = mine;
+            place_body(pose.position.from_server_axes(), pose.rotation.from_server_axes());
+            last_position_ = transform.position;
+
+            if (TryGetComponent(out Rigidbody body))
+            {
+                body.isKinematic = !mine || was_kinematic_;
+
+                if (mine && !was_kinematic_)
+                {
+                    body.velocity = pose.velocity.from_server_axes();
+                }
+            }
+        }
+
+        void send_held()
+        {
+            pose_of_body(out Vector3 position, out Quaternion rotation);
+
+            Vector3 velocity = Time.deltaTime > 0 ? (position - last_position_) / Time.deltaTime : Vector3.zero;
+
+            room_.room.sync_move(object_, position.to_server_axes(), rotation.to_server_axes(), velocity.to_server_axes());
+            last_position_ = position;
+        }
+
+        // A copy goes with its room, an own object goes to the next room this player joins, an object of the server plays on its own again
         internal void room_ended()
         {
+            if (authority_ == Authority.Server)
+            {
+                if (TryGetComponent(out Rigidbody body))
+                {
+                    body.isKinematic = was_kinematic_;
+                }
+
+                room_ = null;
+                object_ = 0;
+                held_ = false;
+                return;
+            }
+
             if (copy_)
             {
                 Destroy(gameObject);
@@ -263,7 +453,7 @@ namespace ansekai
 
         void OnDestroy()
         {
-            if (room_ == null || object_ == 0)
+            if (room_ == null || object_ == 0 || authority_ == Authority.Server)
             {
                 return;
             }

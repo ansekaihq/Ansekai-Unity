@@ -45,6 +45,7 @@ namespace UnityEngine
         public Transform transform => null;
         public GameObject gameObject => null;
         public T GetComponent<T>() => default;
+        public T GetComponentInParent<T>() => default;
         public bool TryGetComponent<T>(out T component) { component = default; return false; }
         public T GetComponentInParent<T>(bool inactive) => default;
     }
@@ -87,6 +88,8 @@ namespace UnityEngine
     public class Rigidbody : Component
     {
         public bool isKinematic { get; set; }
+        public float mass { get; set; }
+        public Vector3 velocity { get; set; }
         public Vector3 position { get; set; }
         public Quaternion rotation { get; set; }
     }
@@ -98,6 +101,7 @@ namespace UnityEngine
         public GameObject(string name, params Type[] components) { }
         public Transform transform => null;
         public string tag { get; set; }
+        public UnityEngine.SceneManagement.Scene scene => default;
         public T GetComponent<T>() => default;
         public T[] GetComponentsInChildren<T>(bool inactive) => null;
         public T AddComponent<T>() where T : Component => default;
@@ -177,6 +181,8 @@ namespace UnityEngine
         public static Quaternion identity => default;
         public static Quaternion Euler(float x, float y, float z) => default;
         public static Quaternion operator *(Quaternion a, Quaternion b) => a;
+        public static Vector3 operator *(Quaternion a, Vector3 b) => b;
+        public static Quaternion Inverse(Quaternion rotation) => rotation;
     }
 
     public struct Color
@@ -302,8 +308,25 @@ namespace UnityEngine
     public class ScriptableObject : Object { }
 }
 
+namespace UnityEditor.SceneManagement
+{
+    public static class EditorSceneManager
+    {
+        public static bool MarkSceneDirty(UnityEngine.SceneManagement.Scene scene) => true;
+    }
+}
+
 namespace UnityEditor
 {
+    public class SerializedProperty { public string stringValue { get; set; } }
+
+    public class SerializedObject
+    {
+        public SerializedObject(UnityEngine.Object target) { }
+        public SerializedProperty FindProperty(string path) => null;
+        public bool ApplyModifiedProperties() => true;
+    }
+
     public class MenuItem : System.Attribute { public MenuItem(string path) { } }
 
     public enum MessageType { None, Info }
