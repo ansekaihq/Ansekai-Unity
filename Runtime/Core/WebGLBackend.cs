@@ -398,6 +398,28 @@ namespace ansekai
             return state.is_null ? null : state.to_json();
         }
 
+        // Synced objects need the binary format of rooms over a socket of the native SDK, the Web SDK has none of them yet
+        public ulong sync_spawn(ulong room, SyncOptions options, Action<AnsekaiResult> done)
+        {
+            return unsupported(done);
+        }
+
+        public ulong sync_despawn(ulong room, uint sync_object, Action<AnsekaiResult> done)
+        {
+            return unsupported(done);
+        }
+
+        public bool sync_move(ulong room, uint sync_object, in SyncPose pose)
+        {
+            return false;
+        }
+
+        public bool sync_sample(ulong room, uint sync_object, double time, out SyncPose pose)
+        {
+            pose = default;
+            return false;
+        }
+
         public event Action closed;
 
         public bool is_closed() => closed_;

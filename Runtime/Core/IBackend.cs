@@ -74,6 +74,15 @@ namespace ansekai
 
         string room_state_json(ulong room);
 
+        // Synced objects of a room, places on the axes of the server; move and sample are false when they can't, like for an object that isn't there
+        ulong sync_spawn(ulong room, SyncOptions options, Action<AnsekaiResult> done);
+
+        ulong sync_despawn(ulong room, uint sync_object, Action<AnsekaiResult> done);
+
+        bool sync_move(ulong room, uint sync_object, in SyncPose pose);
+
+        bool sync_sample(ulong room, uint sync_object, double time, out SyncPose pose);
+
         // Hear a path of the Realtime Database through poll, it returns the subscription id or 0
         ulong subscribe(string path, Action<RealtimeChange> listener);
 

@@ -68,6 +68,22 @@ A failed call is a result, not an exception: `ok`, `error` (a code like `version
 
 The [docs](https://ansekai.dev) have every call with examples.
 
+## Worlds and synced objects
+
+A room can check where players go. **Ansekai > Export Scene** sends the still collision of the open scenes to **Worlds** of the game: every enabled collider that isn't a trigger and has no Rigidbody, boxes, spheres, capsules, meshes and terrains. It needs the id of the game and a deploy key of it that writes, from **Settings > Deploy keys** in the panel; the key stays in the preferences of your machine, never in the project. The world is locked in the panel and the next export of the same name is its next version. Pick it in the **World** card of a room template and publish.
+
+Put **AnsekaiSync** on a prefab a player makes while the game runs, like its character, and that object is the same in every client of the room without a line of code. Once the client of **AnsekaiBehaviour** joined a room, the component tells the room about it and sends where it is every frame; other clients make the prefab of the same name, from **Synced Prefabs** of **AnsekaiBehaviour** or a `Resources` folder, and move it smoothly a little behind the room. In a room with a world the server checks every move with the shape of the object, from its `CharacterController`, `CapsuleCollider`, `SphereCollider` or `BoxCollider`: a way through a wall, a place inside one, too much speed or a jump is taken back, the object is put where the server last accepted it and the code of the room hears a `cheat` with how suspicious the player is.
+
+| AnsekaiSync | |
+| --- | --- |
+| `Prefab` | What other clients make, the name of this object when it is empty |
+| `Max Speed` | Meters a second at most, 0 checks no speed |
+| `Step` and `Skin` | Stairs as high as the step and a wall as close as the skin are no hit |
+| `Only Mine` | Turned off on the copies of others, like the script that reads the keys or a camera |
+| `data` and `on_corrected` | JSON the copies get, and the moment the room put the object back |
+
+Synced objects need the binary format of rooms, the default of `rooms.join`, and the native SDK: a WebGL build has none yet. An object placed in the scene would be made by every client for itself, so give the component to what a player makes; objects every client shares and the server moves come next. `Room` has the same as calls, `sync_spawn`, `sync_move`, `sync_sample` and `sync_despawn`, with places on the axes of the server, `to_server_axes` turns those of Unity.
+
 ## WebGL
 
 A browser can't load a native library, so a WebGL build runs the [Web SDK](https://github.com/ansekaihq/Ansekai-Web) inside the page, through `Runtime/Plugins/WebGL/ansekai.jslib`. The calls are the same. What differs:
@@ -75,6 +91,7 @@ A browser can't load a native library, so a WebGL build runs the [Web SDK](https
 - `upload_file` and `download_file` have no disk to use and end with `unsupported_on_webgl`, upload and download bytes instead.
 - `storage.progress` counts a download in pieces of a megabyte. An upload is one request in the browser: its total is known and its count stays 0 until it ends.
 - Rooms take the connection a browser has, a WebSocket, or WebTransport where the browser has it, never TCP and UDP.
+- Synced objects end with `unsupported_on_webgl`.
 - The session stays in `localStorage` of the page, `storage_path` is ignored.
 - A WebGL build is its own SDK, `unity-webgl`, with its own switch on the SDK page. The name goes in a header of HTTP calls only, so like every switch it is not a wall: the game key and the rules of your modules are what keep clients out.
 
@@ -100,7 +117,8 @@ The libraries come from a release of [Ansekai-Native](https://github.com/ansekai
 | Folder | Holds |
 | --- | --- |
 | `Runtime/Core` | The SDK itself, with no reference to `UnityEngine` so it is tested outside the editor |
-| `Runtime` | The component that polls the client every frame, and the Unity side of vectors |
+| `Runtime` | The component that polls the client every frame, AnsekaiSync, and the Unity side of vectors |
+| `Editor` | Export Scene, the file of a world and its upload, and the Internet Access of Android builds |
 | `Runtime/Plugins/WebGL` | The jslib of WebGL builds |
 | `WebGL~` | The source of the bridge, `npm run build` makes the jslib from it |
 | `Samples~/CubeParty` | The sample |

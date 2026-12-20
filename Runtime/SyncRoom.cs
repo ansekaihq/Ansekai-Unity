@@ -1,0 +1,160 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ansekai
+{
+    // The synced objects of one room on this client: its own ones and the copies of those of other players, made from their prefab
+    // AnsekaiBehaviour hands it every room its client joins, before the first event, so no object of a player already there is missed
+    internal sealed class SyncRoom
+    {
+        static readonly List<SyncRoom> rooms_ = new List<SyncRoom>();
+
+        // A null value is an object whose prefab wasn't found, it is drawn by nothing
+        readonly Dictionary<uint, AnsekaiSync> objects_ = new Dictionary<uint, AnsekaiSync>();
+        readonly HashSet<string> missing_ = new HashSet<string>();
+
+        public readonly Room room;
+
+        SyncRoom(Room room)
+        {
+            this.room = room;
+        }
+
+        public static void attach(Room room)
+        {
+            var sync = new SyncRoom(room);
+
+            rooms_.Add(sync);
+            room.on_event += sync.heard;
+        }
+
+        // The newest room this player is in, a new object of its own goes there; a room left without an event ends here
+        public static SyncRoom current
+        {
+            get
+            {
+                for (int index = rooms_.Count - 1; index >= 0; index--)
+                {
+                    if (rooms_[index].room.ended)
+                    {
+                        rooms_[index].end();
+                    }
+                }
+
+                for (int index = rooms_.Count - 1; index >= 0; index--)
+                {
+                    if (rooms_[index].room.joined)
+                    {
+                        return rooms_[index];
+                    }
+                }
+
+                return null;
+            }
+        }
+
+        // The rooms of the last run of Play Mode, when the domain isn't reloaded
+        public static void forget_all()
+        {
+            rooms_.Clear();
+        }
+
+        public void add(uint sync_object, AnsekaiSync owner)
+        {
+            objects_[sync_object] = owner;
+        }
+
+        public void remove(uint sync_object)
+        {
+            objects_.Remove(sync_object);
+        }
+
+        void heard(RoomEvent change)
+        {
+            uint sync_object = (uint)change.data["object"].as_long();
+
+            switch (change.type)
+            {
+                case RoomEventType.SyncSpawned:
+                    make(sync_object, change.data);
+                    break;
+                case RoomEventType.SyncDespawned:
+                    if (objects_.TryGetValue(sync_object, out var gone))
+                    {
+                        objects_.Remove(sync_object);
+
+                        if (gone != null && !gone.is_mine)
+                        {
+                            Object.Destroy(gone.gameObject);
+                        }
+                    }
+
+                    break;
+                case RoomEventType.SyncCorrected:
+                    if (objects_.TryGetValue(sync_object, out var mine) && mine != null && mine.is_mine)
+                    {
+                        mine.correct(SyncPose.from_json(change.data));
+                    }
+
+                    break;
+                case RoomEventType.Closed:
+                case RoomEventType.Kicked:
+                case RoomEventType.Lost:
+                case RoomEventType.Failed:
+                    end();
+                    break;
+            }
+        }
+
+        // An object of another player: the prefab of the same name, from Synced Prefabs of AnsekaiBehaviour or a Resources folder
+        void make(uint sync_object, JsonValue data)
+        {
+            if (objects_.ContainsKey(sync_object))
+            {
+                return;
+            }
+
+            string name = data["prefab"].as_string("");
+            var prefab = AnsekaiBehaviour.find_prefab(name);
+
+            if (prefab == null)
+            {
+                if (missing_.Add(name))
+                {
+                    Debug.LogWarning("Ansekai: another player made a synced \"" + name + "\", put a prefab of that name in Synced Prefabs of AnsekaiBehaviour or in a Resources folder to see it");
+                }
+
+                objects_[sync_object] = null;
+                return;
+            }
+
+            var pose = SyncPose.from_json(data);
+            var made = Object.Instantiate(prefab, pose.position.from_server_axes(), pose.rotation.from_server_axes());
+            var copy = made.GetComponent<AnsekaiSync>();
+
+            if (copy == null)
+            {
+                copy = made.AddComponent<AnsekaiSync>();
+            }
+
+            copy.become_copy(this, sync_object, data["owner"].as_string(), data["data"]);
+            objects_[sync_object] = copy;
+        }
+
+        void end()
+        {
+            room.on_event -= heard;
+            rooms_.Remove(this);
+
+            foreach (var item in new List<AnsekaiSync>(objects_.Values))
+            {
+                if (item != null)
+                {
+                    item.room_ended();
+                }
+            }
+
+            objects_.Clear();
+        }
+    }
+}

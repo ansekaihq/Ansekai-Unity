@@ -68,6 +68,25 @@ namespace ansekai
             public IntPtr error;
         }
 
+        // ansekai_sync_options, its arrays are fields of their own so the struct stays blittable
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SyncOptions
+        {
+            public uint size;
+            public IntPtr prefab;
+            public IntPtr data;
+            public int shape;
+            public float radius;
+            public float height;
+            public float box_x, box_y, box_z;
+            public float center_x, center_y, center_z;
+            public float max_speed;
+            public float step;
+            public float skin;
+            public float position_x, position_y, position_z;
+            public float rotation_x, rotation_y, rotation_z, rotation_w;
+        }
+
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         public delegate void RoomCallback(IntPtr user, IntPtr room_event);
 
@@ -175,6 +194,21 @@ namespace ansekai
 
         [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
         public static extern UIntPtr ansekai_room_state(IntPtr client, ulong room, IntPtr buffer, UIntPtr size);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void ansekai_sync_options_init(ref SyncOptions options);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_sync_spawn(IntPtr client, ulong room, ref SyncOptions options, ResultCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong ansekai_sync_despawn(IntPtr client, ulong room, uint sync_object, ResultCallback callback, IntPtr user);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int ansekai_sync_move(IntPtr client, ulong room, uint sync_object, float[] position, float[] rotation, float[] velocity);
+
+        [DllImport(kLibrary, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int ansekai_sync_sample(IntPtr client, ulong room, uint sync_object, double time, float[] position, float[] rotation, float[] velocity);
     }
 }
 #endif

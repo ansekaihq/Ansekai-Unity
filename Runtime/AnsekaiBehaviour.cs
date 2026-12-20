@@ -11,6 +11,11 @@ namespace ansekai
         [SerializeField] bool keep_between_scenes_ = true;
         [SerializeField] bool insecure_tls_;
 
+        [Tooltip("What AnsekaiSync makes for the synced objects of other players, by the name of the prefab")]
+        [SerializeField] GameObject[] synced_prefabs_ = new GameObject[0];
+
+        static AnsekaiBehaviour current_;
+
         AnsekaiClient client_;
 
         // The client of this component, made on first use from the fields above
@@ -21,6 +26,7 @@ namespace ansekai
         static void close_last_run()
         {
             AnsekaiLog.on_error = message => Debug.LogError(message);
+            SyncRoom.forget_all();
 #if !(UNITY_WEBGL && !UNITY_EDITOR)
             NativeBackend.close_all();
 #endif
@@ -29,6 +35,7 @@ namespace ansekai
         void Awake()
         {
             AnsekaiLog.on_error = message => Debug.LogError(message);
+            current_ = this;
 
             if (keep_between_scenes_)
             {
@@ -47,9 +54,26 @@ namespace ansekai
             client_ = null;
         }
 
+        // A prefab for a synced object of another player: one of Synced Prefabs of the newest AnsekaiBehaviour, or one in a Resources folder
+        internal static GameObject find_prefab(string name)
+        {
+            if (current_ != null)
+            {
+                foreach (var prefab in current_.synced_prefabs_)
+                {
+                    if (prefab != null && prefab.name == name)
+                    {
+                        return prefab;
+                    }
+                }
+            }
+
+            return string.IsNullOrEmpty(name) ? null : Resources.Load<GameObject>(name);
+        }
+
         AnsekaiClient make_client()
         {
-            return new AnsekaiClient(new AnsekaiOptions
+            var made = new AnsekaiClient(new AnsekaiOptions
             {
                 url = url_,
                 game_key = game_key_,
@@ -57,6 +81,11 @@ namespace ansekai
                 storage_path = System.IO.Path.Combine(Application.persistentDataPath, "ansekai.json"),
                 insecure_tls = insecure_tls_,
             });
+
+            // Every room it joins is watched for synced objects from its first event
+            made.rooms.on_join += SyncRoom.attach;
+
+            return made;
         }
     }
 }

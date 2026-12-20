@@ -81,6 +81,9 @@ namespace ansekai
             return Calls.send(backend_, "rooms.regions", JsonValue.make_object(), json => new RoomRegions(json), done);
         }
 
+        // Runs for every room this client joins, before its first event: AnsekaiSync watches the synced objects of each one with it
+        public event Action<Room> on_join;
+
         // Join an open room by its id: it returns the room at once and the events come through poll, Failed says why when it didn't work
         // binary speaks the binary format of rooms, smaller and with vectors, false speaks JSON
         // Null when the call can't start, like an empty id
@@ -101,6 +104,8 @@ namespace ansekai
             {
                 room.on_event += listener;
             }
+
+            on_join?.Invoke(room);
 
             return room;
         }

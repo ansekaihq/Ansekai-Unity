@@ -111,7 +111,10 @@ namespace ansekai
         Closed = 4,  // data is {"reason", "result"}: the room ended
         Kicked = 5,  // The code sent this player out, it can join again
         Lost = 6,    // The connection dropped without the room ending
-        Failed = 7   // Joining didn't work, error says why
+        Failed = 7,  // Joining didn't work, error says why
+        SyncSpawned = 8,   // data is {"object", "owner", "prefab", "data", "position", "rotation"}: an object of another player, draw it with Room.sync_sample
+        SyncDespawned = 9, // data is {"object"}: it is gone, also when its player left
+        SyncCorrected = 10 // data is {"object", "position", "rotation", "velocity"}: the room took a move of one of yours back, put it there
     }
 
     public sealed class RoomEvent

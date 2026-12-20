@@ -24,6 +24,12 @@ namespace ansekai
         // Everything that happens to the room: joined, messages, state changes, the end
         public event Action<RoomEvent> on_event;
 
+        // True from Joined until the room ends or this player leaves it
+        public bool joined { get; private set; }
+
+        // True once it ended: closed, kicked, lost, failed or left, the handle works no more
+        public bool ended { get; private set; }
+
         // The connection this room really uses: "websocket", "webtransport", "tcp" or "udp", null for a room that is gone
         public string protocol => backend_.room_protocol(handle);
 
@@ -57,6 +63,8 @@ namespace ansekai
         // Leave the room, its code hears leave and the handle stops working
         public void leave()
         {
+            joined = false;
+            ended = true;
             backend_.room_leave(handle);
         }
 
@@ -67,11 +75,57 @@ namespace ansekai
             return backend_.room_render_time(handle, delay);
         }
 
+        // Make an object this player moves, in the binary format of rooms only: its value is the number of the object
+        // Every other client of the room gets SyncSpawned, in a room with a world the server checks each move of it against the world
+        public ulong sync_spawn(SyncOptions options, Action<Reply<uint>> done)
+        {
+            if (options == null || done == null)
+            {
+                throw new ArgumentNullException(options == null ? nameof(options) : nameof(done));
+            }
+
+            return backend_.sync_spawn(handle, options, answer => done(new Reply<uint>(answer, answer.ok ? (uint)(JsonValue.try_parse(answer.body)?["object"].as_long() ?? 0) : 0)));
+        }
+
+        // Take one of its objects away, the others get SyncDespawned
+        public ulong sync_despawn(uint sync_object, Action<AnsekaiResult> done = null)
+        {
+            return backend_.sync_despawn(handle, sync_object, done ?? (answer => { }));
+        }
+
+        // Where one of its objects is now, every frame even when it stands still, without waiting for anything; false for an object that isn't its own
+        // After SyncCorrected put the object where the event says and go on from there, the moves sent before it are dropped
+        public bool sync_move(uint sync_object, Vec3 position, Quat rotation, Vec3 velocity = default)
+        {
+            return backend_.sync_move(handle, sync_object, new SyncPose(position, rotation, velocity));
+        }
+
+        // Where an object of another player was at a time of the room, blended between the snapshots around it: sample it at render_time and it moves smoothly
+        // False before its first snapshot
+        public bool sync_sample(uint sync_object, double time, out SyncPose pose)
+        {
+            return backend_.sync_sample(handle, sync_object, time, out pose);
+        }
+
         // Everything the code wrote with ansekai.room.state, as one JSON object, an empty object while there is none
         public JsonValue state => JsonValue.try_parse(backend_.room_state_json(handle) ?? "{}") ?? JsonValue.make_object();
 
         internal void raise(RoomEvent change)
         {
+            switch (change.type)
+            {
+                case RoomEventType.Joined:
+                    joined = true;
+                    break;
+                case RoomEventType.Closed:
+                case RoomEventType.Kicked:
+                case RoomEventType.Lost:
+                case RoomEventType.Failed:
+                    joined = false;
+                    ended = true;
+                    break;
+            }
+
             on_event?.Invoke(change);
         }
     }

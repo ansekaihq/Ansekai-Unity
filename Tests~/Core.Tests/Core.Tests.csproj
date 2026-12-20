@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <Compile Include="../../Runtime/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The file of a world and its upload, the parts of the exporter that have no reference to the editor -->
+    <Compile Include="../../Editor/World/WorldFile.cs;../../Editor/World/WorldUpload.cs" Link="Editor/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

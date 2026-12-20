@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Worlds: **Ansekai > Export Scene** sends every still collider of the open scenes, boxes, spheres, capsules, meshes and terrains, to Worlds of the game with a deploy key that writes; the axes of Unity are turned to those of the server and the key stays in the preferences of the machine. `AnsekaiIgnore` leaves an object out.
+- Sync: `AnsekaiSync` makes an object a player makes the same in every client of the room with no code, sends where it is every frame, makes the prefab of the same name for the objects of others and draws them a little behind the room, and puts its own object where the room says when the server took a move back. `Room` has `sync_spawn`, `sync_move`, `sync_sample` and `sync_despawn`, and the events `SyncSpawned`, `SyncDespawned` and `SyncCorrected`. It needs Ansekai-Native with sync, a WebGL build has none yet.
+
 ## 1.2.2
 
 - Security: on Ansekai-Native 1.2.2, `insecure_tls` skips the check of a certificate only for localhost and 127.x, any other host is checked; a game given over HTTPS never takes a home over plain HTTP.

@@ -19,6 +19,38 @@ namespace ansekai
             return new Vec3(vector.x, vector.y, vector.z);
         }
 
+        public static Quaternion to_unity(this Quat rotation)
+        {
+            return new Quaternion(rotation.x, rotation.y, rotation.z, rotation.w);
+        }
+
+        public static Quat to_quat(this Quaternion rotation)
+        {
+            return new Quat(rotation.x, rotation.y, rotation.z, rotation.w);
+        }
+
+        // Synced objects and worlds are on the axes of the server, right handed like Jolt and Godot: z changes its sign, so do x and y of a rotation
+        // A vector in a message of a room is game data and keeps the axes of Unity, to_vec3 and to_unity don't turn it
+        public static Vec3 to_server_axes(this Vector3 vector)
+        {
+            return new Vec3(vector.x, vector.y, -vector.z);
+        }
+
+        public static Vector3 from_server_axes(this Vec3 vector)
+        {
+            return new Vector3(vector.x, vector.y, -vector.z);
+        }
+
+        public static Quat to_server_axes(this Quaternion rotation)
+        {
+            return new Quat(-rotation.x, -rotation.y, rotation.z, rotation.w);
+        }
+
+        public static Quaternion from_server_axes(this Quat rotation)
+        {
+            return new Quaternion(-rotation.x, -rotation.y, rotation.z, rotation.w);
+        }
+
         // A Vector3 as JSON the server reads as a vector, to put in a message of a room or a value of the Realtime Database
         public static JsonValue to_json_value(this Vector3 vector)
         {

@@ -15,8 +15,9 @@
     <Compile Include="../../Runtime/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../Runtime/AnsekaiBehaviour.cs" Link="AnsekaiBehaviour.cs" />
     <Compile Include="../../Runtime/AnsekaiUnityExtensions.cs" Link="AnsekaiUnityExtensions.cs" />
+    <Compile Include="../../Runtime/AnsekaiSync.cs;../../Runtime/SyncRoom.cs;../../Runtime/AnsekaiIgnore.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../Samples~/CubeParty/CubeParty.cs" Link="CubeParty.cs" />
-    <Compile Include="../../Editor/**/*.cs" Link="Editor/%(Filename)%(Extension)" />
+    <Compile Include="../../Editor/**/*.cs" Link="Editor/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

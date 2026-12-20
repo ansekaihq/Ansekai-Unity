@@ -364,6 +364,78 @@ namespace ansekai
             }
         }
 
+        public ulong sync_spawn(ulong room, SyncOptions options, Action<AnsekaiResult> done)
+        {
+            var native = new Native.SyncOptions();
+
+            Native.ansekai_sync_options_init(ref native);
+            native.shape = (int)options.shape;
+            native.radius = options.radius;
+            native.height = options.height;
+            native.box_x = options.box.x;
+            native.box_y = options.box.y;
+            native.box_z = options.box.z;
+            native.center_x = options.center.x;
+            native.center_y = options.center.y;
+            native.center_z = options.center.z;
+            native.max_speed = options.max_speed;
+            native.step = options.step;
+            native.skin = options.skin;
+            native.position_x = options.position.x;
+            native.position_y = options.position.y;
+            native.position_z = options.position.z;
+            native.rotation_x = options.rotation.x;
+            native.rotation_y = options.rotation.y;
+            native.rotation_z = options.rotation.z;
+            native.rotation_w = options.rotation.w;
+
+            return with_text(options.prefab, options.data?.to_json(), (prefab, data) =>
+            {
+                native.prefab = prefab;
+                native.data = data;
+
+                return begin(done, false, user => Native.ansekai_sync_spawn(client_, room, ref native, callback_, user));
+            });
+        }
+
+        public ulong sync_despawn(ulong room, uint sync_object, Action<AnsekaiResult> done)
+        {
+            return begin(done, false, user => Native.ansekai_sync_despawn(client_, room, sync_object, callback_, user));
+        }
+
+        // Every frame for every object, the arrays are kept so a move makes no garbage; poll and these run on one thread
+        readonly float[] position_ = new float[3];
+        readonly float[] rotation_ = new float[4];
+        readonly float[] velocity_ = new float[3];
+
+        public bool sync_move(ulong room, uint sync_object, in SyncPose pose)
+        {
+            position_[0] = pose.position.x;
+            position_[1] = pose.position.y;
+            position_[2] = pose.position.z;
+            rotation_[0] = pose.rotation.x;
+            rotation_[1] = pose.rotation.y;
+            rotation_[2] = pose.rotation.z;
+            rotation_[3] = pose.rotation.w;
+            velocity_[0] = pose.velocity.x;
+            velocity_[1] = pose.velocity.y;
+            velocity_[2] = pose.velocity.z;
+
+            return Native.ansekai_sync_move(client_, room, sync_object, position_, rotation_, velocity_) != 0;
+        }
+
+        public bool sync_sample(ulong room, uint sync_object, double time, out SyncPose pose)
+        {
+            if (Native.ansekai_sync_sample(client_, room, sync_object, time, position_, rotation_, velocity_) == 0)
+            {
+                pose = default;
+                return false;
+            }
+
+            pose = new SyncPose(new Vec3(position_[0], position_[1], position_[2]), new Quat(rotation_[0], rotation_[1], rotation_[2], rotation_[3]), new Vec3(velocity_[0], velocity_[1], velocity_[2]));
+            return true;
+        }
+
         public ulong subscribe(string path, Action<RealtimeChange> listener)
         {
             long token;
