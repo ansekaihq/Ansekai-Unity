@@ -7,6 +7,8 @@ namespace ansekai.samples
 {
     // Cube Party: every player is a cube in one arena, the room drops glowing gems and the first cube on one gets the point
     // Put this script on an empty object of an empty scene, fill in the url and the game key, and press play. Everything else is made here
+    // The cube of each player is a synced object: the room checks its moves and counts a gem by where it accepted the cube. The cubes of the Godot demo
+    // are the same objects, so a Unity player and a Godot player meet in one arena
     public class CubeParty : MonoBehaviour
     {
         [SerializeField] string url_ = "https://ansekai.dev";
@@ -20,25 +22,38 @@ namespace ansekai.samples
         [SerializeField] bool new_player_each_run_ = true;
 
         const float kSpeed = 6f;
-        const float kSendEvery = 0.05f;
-        const float kArena = 19f;
+        const float kArena = 19.4f;      // The walls are at 20 m from the middle, a cube is a meter wide
+        const float kBallRadius = 0.6f;
+        const string kCube = "res://cube.tscn"; // The scene the Godot demo makes its cubes from, the same name here so both draw each other
 
-        sealed class Cube
+        sealed class Player
         {
-            public GameObject body;
-            public readonly Timeline line = new Timeline(4);   // x, y, z and a turn
             public string name = "Cube";
             public int score;
+            public double hue = -1;
+        }
+
+        // A cube of another player, drawn where the room says it was a moment ago
+        sealed class Other
+        {
+            public GameObject body;
+            public string owner;
+            public double hue = -1;
         }
 
         AnsekaiClient client_;
         Room room_;
         string me_;
-        Cube mine_;
-        float since_send_;
-        bool placed_;
+        GameObject mine_;
+        uint mine_object_;
+        double mine_hue_ = -1;
+        GameObject ball_;
+        uint ball_object_;
+        bool holding_ball_;
+        Vector3 ball_velocity_;
         string status_ = "Connecting...";
-        readonly Dictionary<string, Cube> cubes_ = new Dictionary<string, Cube>();
+        readonly Dictionary<string, Player> players_ = new Dictionary<string, Player>();
+        readonly Dictionary<uint, Other> others_ = new Dictionary<uint, Other>();
         readonly Dictionary<string, GameObject> gems_ = new Dictionary<string, GameObject>();
 
         async void Start()
@@ -122,9 +137,22 @@ namespace ansekai.samples
                 case RoomEventType.Joined:
                     status_ = "In the arena";
                     room_.send(JsonValue.make_object().set("kind", "hello").set("name", "Unity " + me_.Substring(0, 4)));
+                    spawn_cube();
                     break;
                 case RoomEventType.State:
                     apply(change.data);
+                    break;
+                case RoomEventType.SyncSpawned:
+                    spawned(change.data);
+                    break;
+                case RoomEventType.SyncDespawned:
+                    despawned((uint)change.data["object"].as_long());
+                    break;
+                case RoomEventType.SyncCorrected:
+                    corrected(change.data);
+                    break;
+                case RoomEventType.SyncAuthority:
+                    authority(change.data);
                     break;
                 case RoomEventType.Failed:
                     status_ = "Could not join: " + change.error;
@@ -137,38 +165,127 @@ namespace ansekai.samples
             }
         }
 
-        // What the code of the room wrote: the cubes of the players and the gems, and what it removed
+        // Our cube in the room: a box of a meter standing on the floor, 11 m a second with a jump of the Godot demo
+        void spawn_cube()
+        {
+            var start = new Vector3(Random.Range(-8f, 8f), 0, Random.Range(-8f, 8f));
+
+            mine_ = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            mine_.transform.position = start + new Vector3(0, 0.5f, 0);
+
+            var options = new SyncOptions
+            {
+                prefab = kCube,
+                shape = SyncShape.Box,
+                box = new Vec3(1, 1, 1),
+                center = new Vec3(0, 0.5f, 0),
+                max_speed = 11,
+                position = start.to_server_axes(),
+            };
+
+            room_.sync_spawn(options, made =>
+            {
+                if (made.ok)
+                {
+                    mine_object_ = made.value;
+                }
+                else
+                {
+                    status_ = "The cube didn't reach the room: " + made.error;
+                }
+            });
+        }
+
+        // An object of another player is a cube, the ball of the world is the ball
+        void spawned(JsonValue data)
+        {
+            uint number = (uint)data["object"].as_long();
+
+            if (data["authority"].as_string("") == "server")
+            {
+                if (data["key"].as_string("") == "ball")
+                {
+                    ball_object_ = number;
+                    ball_ = ball_ != null ? ball_ : GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    ball_.transform.localScale = Vector3.one * (kBallRadius * 2);
+                    tint(ball_, new Color(1f, 0.62f, 0.26f));
+                }
+
+                return;
+            }
+
+            if (others_.ContainsKey(number))
+            {
+                return;
+            }
+
+            others_[number] = new Other { body = GameObject.CreatePrimitive(PrimitiveType.Cube), owner = data["owner"].as_string("") };
+        }
+
+        void despawned(uint number)
+        {
+            if (others_.TryGetValue(number, out Other gone))
+            {
+                Destroy(gone.body);
+                others_.Remove(number);
+            }
+        }
+
+        // The room took a move back: our cube, or the ball we held, goes where it says
+        void corrected(JsonValue data)
+        {
+            var pose = SyncPose.from_json(data);
+            uint number = (uint)data["object"].as_long();
+
+            if (number == mine_object_ && mine_ != null)
+            {
+                mine_.transform.position = pose.position.from_server_axes() + new Vector3(0, 0.5f, 0);
+            }
+            else if (number == ball_object_ && ball_ != null)
+            {
+                ball_.transform.position = pose.position.from_server_axes();
+                ball_velocity_ = Vector3.zero;
+            }
+        }
+
+        // Our cube touched the ball: we move it from now, until the room takes it back a second after the last touch
+        void authority(JsonValue data)
+        {
+            if ((uint)data["object"].as_long() != ball_object_)
+            {
+                return;
+            }
+
+            holding_ball_ = data["owner"].as_string("") == me_;
+
+            if (holding_ball_)
+            {
+                var pose = SyncPose.from_json(data);
+
+                ball_.transform.position = pose.position.from_server_axes();
+                ball_velocity_ = pose.velocity.from_server_axes();
+            }
+        }
+
+        // What the code of the room wrote: the names, colors and scores of the players and the gems, and what it removed
         void apply(JsonValue change)
         {
-            double time = change["time"].as_number();
-
             foreach (var key in change["set"].keys())
             {
                 var value = change["set"][key];
 
                 if (key.StartsWith("players/"))
                 {
-                    var cube = cube_of(key.Substring("players/".Length), value["hue"].as_number());
+                    string id = key.Substring("players/".Length);
 
-                    if (value["at"].try_vec3(out Vec3 at))
+                    if (!players_.TryGetValue(id, out Player player))
                     {
-                        if (cube == mine_)
-                        {
-                            // The room places our cube once, after that we move it ourselves and the room only checks the moves
-                            if (!placed_)
-                            {
-                                cube.body.transform.position = new Vector3(at.x, at.y, at.z);
-                                placed_ = true;
-                            }
-                        }
-                        else
-                        {
-                            cube.line.push(time, new[] { at.x, at.y, at.z, value["yaw"].as_number() });
-                        }
+                        players_[id] = player = new Player();
                     }
 
-                    cube.name = value["name"].as_string("Cube");
-                    cube.score = (int)value["score"].as_long();
+                    player.name = value["name"].as_string("Cube");
+                    player.score = (int)value["score"].as_long();
+                    player.hue = value["hue"].as_number();
                 }
                 else if (key.StartsWith("gems/") && value.try_vec3(out Vec3 place))
                 {
@@ -180,7 +297,8 @@ namespace ansekai.samples
                         gems_[key] = gem;
                     }
 
-                    gem.transform.position = new Vector3(place.x, place.y, place.z);
+                    // The room places gems on its own axes, z goes the other way in Unity
+                    gem.transform.position = place.from_server_axes();
                 }
             }
 
@@ -188,31 +306,11 @@ namespace ansekai.samples
             {
                 string key = item.as_string();
 
-                if (key != null && key.StartsWith("players/") && cubes_.TryGetValue(key.Substring("players/".Length), out Cube gone))
+                if (key != null && key.StartsWith("players/"))
                 {
-                    Destroy(gone.body);
-                    cubes_.Remove(key.Substring("players/".Length));
+                    players_.Remove(key.Substring("players/".Length));
                 }
             }
-        }
-
-        Cube cube_of(string id, double hue)
-        {
-            if (cubes_.TryGetValue(id, out Cube cube))
-            {
-                return cube;
-            }
-
-            cube = new Cube { body = GameObject.CreatePrimitive(PrimitiveType.Cube) };
-            tint(cube.body, Color.HSVToRGB((float)(hue / 360.0), 0.7f, 0.9f));
-            cubes_[id] = cube;
-
-            if (id == me_)
-            {
-                mine_ = cube;
-            }
-
-            return cube;
         }
 
         void Update()
@@ -225,47 +323,108 @@ namespace ansekai.samples
                 return;
             }
 
-            // Others are drawn a little behind the room, on their timelines, so they move smoothly
-            var now = new double[4];
+            double moment = room_.render_time();
 
-            foreach (var pair in cubes_)
+            // Others are drawn a little behind the room, between its snapshots, so they move smoothly
+            foreach (var pair in others_)
             {
-                if (pair.Value != mine_ && pair.Value.line.sample(room_.render_time(), now, 1u << 3))
+                if (room_.sync_sample(pair.Key, moment, out SyncPose pose))
                 {
-                    pair.Value.body.transform.position = new Vector3((float)now[0], (float)now[1], (float)now[2]);
-                    pair.Value.body.transform.rotation = Quaternion.Euler(0, (float)now[3] * Mathf.Rad2Deg, 0);
+                    pair.Value.body.transform.SetPositionAndRotation(pose.position.from_server_axes() + new Vector3(0, 0.5f, 0), pose.rotation.from_server_axes());
+                }
+
+                if (players_.TryGetValue(pair.Value.owner, out Player player) && player.hue != pair.Value.hue)
+                {
+                    pair.Value.hue = player.hue;
+                    tint(pair.Value.body, Color.HSVToRGB((float)(player.hue / 360.0), 0.7f, 0.9f));
                 }
             }
 
-            if (mine_ == null || !placed_)
+            move_ball(moment);
+
+            if (mine_ == null || mine_object_ == 0)
             {
                 return;
             }
 
-            // Our own cube moves at once, the room checks the move and holds a cube that cheats back
+            if (players_.TryGetValue(me_, out Player me) && me.hue != mine_hue_)
+            {
+                mine_hue_ = me.hue;
+                tint(mine_, Color.HSVToRGB((float)(me.hue / 360.0), 0.7f, 0.9f));
+            }
+
+            // Our own cube moves at once, the room checks every move and puts a cube that went through a wall back
             var keys = read_move();
-            var step = new Vector3(keys.x, 0, keys.y).normalized * (kSpeed * Time.deltaTime);
-            var place = mine_.body.transform.position + step;
+            var place = mine_.transform.position + new Vector3(keys.x, 0, keys.y).normalized * (kSpeed * Time.deltaTime);
 
             place.x = Mathf.Clamp(place.x, -kArena, kArena);
             place.z = Mathf.Clamp(place.z, -kArena, kArena);
-            mine_.body.transform.position = place;
+            mine_.transform.position = place;
 
-            since_send_ += Time.deltaTime;
-
-            if (since_send_ >= kSendEvery)
-            {
-                since_send_ = 0;
-                room_.input(JsonValue.make_object().set("kind", "move").set("at", JsonValue.of(new Vec3(place.x, place.y, place.z))).set("yaw", 0));
-            }
+            // Every frame, even standing still: the place of its feet, the box stands on it
+            room_.sync_move(mine_object_, (place - new Vector3(0, 0.5f, 0)).to_server_axes(), mine_.transform.rotation.to_server_axes());
 
             var camera = Camera.main;
 
             if (camera != null)
             {
-                camera.transform.position = mine_.body.transform.position + new Vector3(0, 12, -9);
-                camera.transform.LookAt(mine_.body.transform.position);
+                camera.transform.position = place + new Vector3(0, 12, -9);
+                camera.transform.LookAt(place);
             }
+        }
+
+        // The ball goes where the room says, unless our cube touched it: then it rolls here, away from the cube, and the room checks it
+        void move_ball(double moment)
+        {
+            if (ball_ == null || ball_object_ == 0)
+            {
+                return;
+            }
+
+            if (!holding_ball_)
+            {
+                if (room_.sync_sample(ball_object_, moment, out SyncPose pose))
+                {
+                    ball_.transform.SetPositionAndRotation(pose.position.from_server_axes(), pose.rotation.from_server_axes());
+                }
+
+                return;
+            }
+
+            var place = ball_.transform.position;
+
+            if (mine_ != null)
+            {
+                var away = place - mine_.transform.position;
+
+                away.y = 0;
+
+                // Touching it, the cube kicks it on at a little more than its own speed
+                if (Mathf.Abs(away.x) < 0.5f + kBallRadius + 0.1f && Mathf.Abs(away.z) < 0.5f + kBallRadius + 0.1f)
+                {
+                    ball_velocity_ = away.normalized * (kSpeed + 1);
+                }
+            }
+
+            place += ball_velocity_ * Time.deltaTime;
+            ball_velocity_ = ball_velocity_ * Mathf.Max(0, 1 - 1.2f * Time.deltaTime);
+
+            // It bounces off the walls
+            if (Mathf.Abs(place.x) > 20 - kBallRadius)
+            {
+                place.x = Mathf.Clamp(place.x, -(20 - kBallRadius), 20 - kBallRadius);
+                ball_velocity_.x = -ball_velocity_.x * 0.6f;
+            }
+
+            if (Mathf.Abs(place.z) > 20 - kBallRadius)
+            {
+                place.z = Mathf.Clamp(place.z, -(20 - kBallRadius), 20 - kBallRadius);
+                ball_velocity_.z = -ball_velocity_.z * 0.6f;
+            }
+
+            place.y = kBallRadius;
+            ball_.transform.position = place;
+            room_.sync_move(ball_object_, place.to_server_axes(), Quaternion.identity.to_server_axes(), ball_velocity_.to_server_axes());
         }
 
         // WASD and the arrows, from the Input System when the project has it on (the default of Unity 6) and from the old Input Manager when it has that
@@ -312,9 +471,9 @@ namespace ansekai.samples
 
             int row = 0;
 
-            foreach (var pair in cubes_)
+            foreach (var pair in players_)
             {
-                GUI.Label(new Rect(10, 36 + row++ * 20, 300, 20), pair.Value.name + ": " + pair.Value.score + (pair.Value == mine_ ? "  (you)" : ""));
+                GUI.Label(new Rect(10, 36 + row++ * 20, 300, 20), pair.Value.name + ": " + pair.Value.score + (pair.Key == me_ ? "  (you)" : ""));
             }
         }
 
@@ -324,12 +483,30 @@ namespace ansekai.samples
             client_?.Dispose();
         }
 
+        // The floor and the walls of the arena, the same as in main.tscn of the Godot demo: export that scene, or build the same in Worlds of the panel,
+        // and pick the world in the template so the room checks the walls
         void make_arena()
         {
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
 
-            floor.transform.localScale = new Vector3(4, 1, 4);
+            floor.transform.position = new Vector3(0, -0.5f, 0);
+            floor.transform.localScale = new Vector3(40, 1, 40);
             tint(floor, new Color(0.2f, 0.22f, 0.3f));
+
+            foreach (var (place, size) in new[]
+            {
+                (new Vector3(0, 0.8f, 20.25f), new Vector3(41, 1.6f, 0.5f)),
+                (new Vector3(0, 0.8f, -20.25f), new Vector3(41, 1.6f, 0.5f)),
+                (new Vector3(20.25f, 0.8f, 0), new Vector3(0.5f, 1.6f, 41)),
+                (new Vector3(-20.25f, 0.8f, 0), new Vector3(0.5f, 1.6f, 41)),
+            })
+            {
+                var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+
+                wall.transform.position = place;
+                wall.transform.localScale = size;
+                tint(wall, new Color(0.49f, 0.55f, 0.71f));
+            }
 
             // A scene of the empty kind has no camera and no light
             if (Camera.main == null)

@@ -207,6 +207,11 @@ namespace UnityEngine
         public static float GetAxisRaw(string name) => 0;
     }
 
+    public static class Random
+    {
+        public static float Range(float min, float max) => min;
+    }
+
     public static class Time
     {
         public static float deltaTime => 0;
