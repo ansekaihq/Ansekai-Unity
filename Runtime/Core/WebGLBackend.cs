@@ -398,26 +398,72 @@ namespace ansekai
             return state.is_null ? null : state.to_json();
         }
 
-        // Synced objects need the binary format of rooms over a socket of the native SDK, the Web SDK has none of them yet
+        // Synced objects through the Web SDK, in the binary format of rooms; places go as arrays of numbers
+        static JsonValue numbers(params float[] values)
+        {
+            var array = JsonValue.make_array();
+
+            foreach (float value in values)
+            {
+                array.add(JsonValue.of(value));
+            }
+
+            return array;
+        }
+
         public ulong sync_spawn(ulong room, SyncOptions options, Action<AnsekaiResult> done)
         {
-            return unsupported(done);
+            int token = begin(done, false);
+            var shape = JsonValue.make_object()
+                .set("kind", options.shape == SyncShape.Sphere ? "sphere" : options.shape == SyncShape.Box ? "box" : "capsule")
+                .set("radius", options.radius)
+                .set("height", options.height)
+                .set("size", numbers(options.box.x, options.box.y, options.box.z))
+                .set("center", numbers(options.center.x, options.center.y, options.center.z));
+            var made = JsonValue.make_object()
+                .set("prefab", options.prefab ?? "")
+                .set("shape", shape)
+                .set("maxSpeed", options.max_speed)
+                .set("step", options.step)
+                .set("skin", options.skin)
+                .set("position", numbers(options.position.x, options.position.y, options.position.z))
+                .set("rotation", numbers(options.rotation.x, options.rotation.y, options.rotation.z, options.rotation.w));
+
+            if (options.data != null)
+            {
+                made.set("data", options.data);
+            }
+
+            ask("sync_spawn", JsonValue.make_object().set("token", token).set("handle", (double)room).set("options", made));
+
+            return (ulong)token;
         }
 
         public ulong sync_despawn(ulong room, uint sync_object, Action<AnsekaiResult> done)
         {
-            return unsupported(done);
+            int token = begin(done, false);
+
+            ask("sync_despawn", JsonValue.make_object().set("token", token).set("handle", (double)room).set("object", (double)sync_object));
+
+            return (ulong)token;
         }
 
         public bool sync_move(ulong room, uint sync_object, in SyncPose pose)
         {
-            return false;
+            return ask("sync_move", JsonValue.make_object()
+                .set("handle", (double)room)
+                .set("object", (double)sync_object)
+                .set("position", numbers(pose.position.x, pose.position.y, pose.position.z))
+                .set("rotation", numbers(pose.rotation.x, pose.rotation.y, pose.rotation.z, pose.rotation.w))
+                .set("velocity", numbers(pose.velocity.x, pose.velocity.y, pose.velocity.z)))["ok"].as_bool();
         }
 
         public bool sync_sample(ulong room, uint sync_object, double time, out SyncPose pose)
         {
-            pose = default;
-            return false;
+            var found = ask("sync_sample", JsonValue.make_object().set("handle", (double)room).set("object", (double)sync_object).set("time", time))["pose"];
+
+            pose = found.kind == JsonKind.Object ? SyncPose.from_json(found) : default;
+            return found.kind == JsonKind.Object;
         }
 
         public event Action closed;

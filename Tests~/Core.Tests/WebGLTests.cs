@@ -85,6 +85,69 @@ public class WebGLTests
         return name + "-" + Guid.NewGuid().ToString("N").Substring(0, 10);
     }
 
+    // Synced objects over the bridge: the hero of one browser reaches the other, through the wall the room puts it back
+    [SkippableFact]
+    public void synced_objects_work_over_the_bridge()
+    {
+        string template = Environment.GetEnvironmentVariable("ANSEKAI_SYNC_TEMPLATE");
+
+        Skip.If(string.IsNullOrEmpty(template), "ANSEKAI_SYNC_TEMPLATE names no template with a world");
+
+        using var alice = signed_in();
+        using var bob = signed_in();
+        var made = finish<RoomInfo>(alice.client, done => alice.client.rooms.create(template, done));
+
+        Assert.True(made.ok, made.error);
+        Assert.NotNull(made.value);
+
+        var mine = new List<RoomEvent>();
+        var theirs = new List<RoomEvent>();
+        var room = alice.client.rooms.join(made.value.id, mine.Add);
+        var watched = bob.client.rooms.join(made.value.id, theirs.Add);
+
+        until(alice.client, () => mine.Any(item => item.type == RoomEventType.Joined));
+        until(bob.client, () => theirs.Any(item => item.type == RoomEventType.Joined));
+
+        var hero = finish<uint>(alice.client, done => room.sync_spawn(new SyncOptions { prefab = "Hero", center = new Vec3(0, 0.9f, 0), max_speed = 6 }, done));
+
+        Assert.True(hero.ok, hero.error);
+        until(bob.client, () => theirs.Any(item => item.type == RoomEventType.SyncSpawned && (uint)item.data["object"].as_long() == hero.value));
+
+        // A walk to the wall that bob draws, then through it
+        float at = 0;
+        var watch = Stopwatch.StartNew();
+
+        while (watch.ElapsedMilliseconds < 1600)
+        {
+            at = Math.Min(at + 0.15f, 4);
+            Assert.True(room.sync_move(hero.value, new Vec3(at, 0, 0), Quat.identity));
+            Thread.Sleep(33);
+            alice.client.poll();
+            bob.client.poll();
+        }
+
+        Assert.True(watched.sync_sample(hero.value, watched.render_time(0), out SyncPose drawn));
+        Assert.InRange(drawn.position.x, 3.9f, 4.1f);
+
+        watch.Restart();
+
+        while (!mine.Any(item => item.type == RoomEventType.SyncCorrected) && watch.ElapsedMilliseconds < 6000)
+        {
+            at = Math.Min(at + 0.2f, 7);
+            room.sync_move(hero.value, new Vec3(at, 0, 0), Quat.identity);
+            Thread.Sleep(33);
+            alice.client.poll();
+            bob.client.poll();
+        }
+
+        var corrected = mine.FirstOrDefault(item => item.type == RoomEventType.SyncCorrected);
+
+        Assert.NotNull(corrected);
+        Assert.True(SyncPose.from_json(corrected.data).position.x < 4.5f);
+        room.leave();
+        watched.leave();
+    }
+
     [SkippableFact]
     public void accounts_and_guests_sign_in_and_tell_every_change()
     {

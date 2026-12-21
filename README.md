@@ -85,7 +85,7 @@ Put **AnsekaiSync** on a prefab a player makes while the game runs, like its cha
 
 An object placed in the scene that every client shares, like a ball, a crate or a door, gets **AnsekaiSync** with the authority **Server**. The editor gives it a key, and Export Scene sends it with the world as an object that moves: dynamic with a Rigidbody that isn't kinematic, kinematic otherwise, so the code of the room moves it like a door with `ansekai.room.world:object(key):moveTo`. In a room the server moves it with physics and every client draws it. A player whose object touches a dynamic one holds it for a while: its Rigidbody moves it with the physics of Unity at once on that client, the server checks those moves like any other, and a second after the last touch the server moves it again. `is_held` says when this player holds it.
 
-Synced objects need the binary format of rooms, the default of `rooms.join`, and the native SDK: a WebGL build has none yet. `Room` has the same as calls, `sync_spawn`, `sync_move`, `sync_sample` and `sync_despawn`, with places on the axes of the server, `to_server_axes` turns those of Unity.
+Synced objects need the binary format of rooms, the default of `rooms.join`; a WebGL build has them through the Web SDK. `Room` has the same as calls, `sync_spawn`, `sync_move`, `sync_sample` and `sync_despawn`, with places on the axes of the server, `to_server_axes` turns those of Unity.
 
 ## WebGL
 
@@ -94,7 +94,6 @@ A browser can't load a native library, so a WebGL build runs the [Web SDK](https
 - `upload_file` and `download_file` have no disk to use and end with `unsupported_on_webgl`, upload and download bytes instead.
 - `storage.progress` counts a download in pieces of a megabyte. An upload is one request in the browser: its total is known and its count stays 0 until it ends.
 - Rooms take the connection a browser has, a WebSocket, or WebTransport where the browser has it, never TCP and UDP.
-- Synced objects end with `unsupported_on_webgl`.
 - The session stays in `localStorage` of the page, `storage_path` is ignored.
 - A WebGL build is its own SDK, `unity-webgl`, with its own switch on the SDK page. The name goes in a header of HTTP calls only, so like every switch it is not a wall: the game key and the rules of your modules are what keep clients out.
 

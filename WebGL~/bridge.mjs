@@ -6,7 +6,16 @@ const kSession = { signedIn: 1, signedOut: 2, ended: 3, upgraded: 4 };
 // The Web SDK reports no bytes while a file moves, so a download goes in pieces of this size and the pieces are the progress
 const kChunk = 1024 * 1024;
 
-const kRoomEvent = { joined: 1, message: 2, state: 3, closed: 4, kicked: 5, lost: 6, failed: 7 };
+const kRoomEvent = { joined: 1, message: 2, state: 3, closed: 4, kicked: 5, lost: 6, failed: 7, syncSpawned: 8, syncDespawned: 9, syncCorrected: 10, syncAuthority: 11 };
+
+// A vector of a synced object as the three numbers the core reads, the native SDK gives them so too
+function triple(value) {
+  return value ? [value.x, value.y, value.z] : [0, 0, 0];
+}
+
+function synced(object) {
+  return { ...object, position: triple(object.position), ...(object.velocity ? { velocity: triple(object.velocity) } : {}) };
+}
 
 export function createBridge(web, options = {}) {
   const { Ansekai, AnsekaiError, Vector3 } = web;
@@ -164,6 +173,15 @@ export function createBridge(web, options = {}) {
             return {};
           case "auth.me":
             return { player: await client.auth.me() };
+          // Rooms of the Web SDK have routes of their own, the server knows no call of these names
+          case "rooms.create":
+            return { room: fromWire(await client.rooms.create(input.template, { ...(input.region ? { region: input.region } : {}), ...(input.data !== undefined ? { data: toWire(input.data) } : {}) })) };
+          case "rooms.list":
+            return { rooms: await client.rooms.list({ ...(input.template ? { template: input.template } : {}), ...(input.region ? { region: input.region } : {}) }) };
+          case "rooms.current":
+            return { room: await client.rooms.current() };
+          case "rooms.regions":
+            return await client.rooms.regions();
           default:
             // The server says whether a player is needed, like the native SDK does
             return await client.auth.call(method, toWire(input), false);
@@ -258,6 +276,10 @@ export function createBridge(web, options = {}) {
           entry.stops.push(room.on("closed", (closed) => push(kRoomEvent.closed, fromWire(closed))));
           entry.stops.push(room.on("kicked", () => push(kRoomEvent.kicked, null)));
           entry.stops.push(room.on("lost", () => push(kRoomEvent.lost, null)));
+          entry.stops.push(room.on("syncSpawned", (object) => push(kRoomEvent.syncSpawned, synced(object))));
+          entry.stops.push(room.on("syncDespawned", (object) => push(kRoomEvent.syncDespawned, { object })));
+          entry.stops.push(room.on("syncCorrected", (correction) => push(kRoomEvent.syncCorrected, synced(correction))));
+          entry.stops.push(room.on("syncAuthority", (authority) => push(kRoomEvent.syncAuthority, synced(authority))));
           push(kRoomEvent.joined, { info: room.info, players: room.players });
         },
         (error) => push(kRoomEvent.failed, null, failure(error).error),
@@ -290,6 +312,53 @@ export function createBridge(web, options = {}) {
       room.input(toWire(message));
 
       return { ok: true };
+    },
+
+    // Synced objects: the options and the places come as arrays of numbers, the Web SDK takes vectors
+    sync_spawn({ token, handle, options }) {
+      const entry = rooms.get(handle);
+      const vector = (value) => new Vector3(value?.[0] ?? 0, value?.[1] ?? 0, value?.[2] ?? 0);
+
+      run(token, async () => {
+        if (!entry?.room) {
+          throw new AnsekaiError("room_not_found");
+        }
+
+        const shape = options.shape ?? {};
+        const object = await entry.room.syncSpawn({
+          ...options,
+          shape: { ...shape, size: vector(shape.size ?? [1, 1, 1]), center: vector(shape.center) },
+          position: vector(options.position),
+        });
+
+        return { object };
+      });
+    },
+
+    sync_despawn({ token, handle, object }) {
+      const entry = rooms.get(handle);
+
+      run(token, async () => {
+        if (!entry?.room) {
+          throw new AnsekaiError("room_not_found");
+        }
+
+        await entry.room.syncDespawn(object);
+
+        return {};
+      });
+    },
+
+    sync_move({ handle, object, position, rotation, velocity }) {
+      const room = rooms.get(handle)?.room;
+
+      return { ok: room ? room.syncMove(object, new Vector3(...position), rotation, new Vector3(...velocity)) : false };
+    },
+
+    sync_sample({ handle, object, time }) {
+      const pose = rooms.get(handle)?.room?.syncSample(object, time) ?? null;
+
+      return { pose: pose ? synced(pose) : null };
     },
 
     room_leave({ handle }) {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- WebGL: synced objects work in a WebGL build through the Web SDK, `sync_spawn`, `sync_move`, `sync_sample`, `sync_despawn` and their events, and so does AnsekaiSync. `rooms.create`, `rooms.list`, `rooms.current` and `rooms.regions` work there too, they ended with `unknown_method`.
 - Objects of the server: `AnsekaiSync` has the authority Server for an object placed in the scene, like a ball or a door, with a key the editor gives it. Export Scene sends it with the world as an object that moves, a room moves it with physics and every client draws it; a player that touches it holds it and moves it with the physics of Unity until the room takes it back. `RoomEventType.SyncAuthority` says who holds one, `WorldFile` writes objects that move with `Moving`.
 
 ## 1.3.0
