@@ -36,7 +36,7 @@ public class Game : MonoBehaviour
 In **Window > Package Manager** press **+**, choose **Add package from git URL** and enter
 
 ```
-https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.3.0
+https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.4.0
 ```
 
 That tag has the native libraries of every platform inside. The `main` branch has none, install a tag. Then turn on **Unity**, and **Unity WebGL** for a WebGL build, on the **SDK** page of your game in the panel, and copy the game key from the same page.
