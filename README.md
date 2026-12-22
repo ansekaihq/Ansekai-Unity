@@ -139,6 +139,12 @@ ANSEKAI_LIB=$PWD/../native/build/libansekai.so dotnet test Tests~/Core.Tests
 
 The tests that need a server read `ANSEKAI_URL` and `ANSEKAI_KEY`, the end to end tests of Ansekai run them. Every file of the package needs a `.meta` next to it, run `python3 tools~/make-meta.py` after adding one. The WebGL bridge is rebuilt with `cd WebGL~ && npm ci && npm run build`, CI fails when `ansekai.jslib` is not the one the source makes.
 
+## Documentation
+
+- [Guide](Documentation~/guide/README.md), Turkish [Documentation~/guide/README.tr.md](Documentation~/guide/README.tr.md): every module, file and function in plain words, next to the `ARCHITECTURE.md` files
+- [CONTRIBUTING.md](CONTRIBUTING.md), Turkish [CONTRIBUTING.tr.md](CONTRIBUTING.tr.md): how to change the code and send it
+- [Threat model of Ansekai](https://github.com/ansekaihq/Ansekai/blob/main/THREAT_MODEL.md): what is trusted, what is attacked and what stops it
+
 ## License
 
 MIT
