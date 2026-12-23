@@ -173,11 +173,9 @@ public class StorageTests
         Assert.NotEqual(0UL, second_request);
 
         client.storage.cancel(second_request);
-        until(client, () => second != null);
 
-        Assert.Equal(ErrorCodes.kAborted, second.error);
-
-        // The first goes on to the end, the bar of it only moves forward
+        // The first goes on to the end, the bar of it only moves forward. It is looked at from the start: on a quick machine it may be over before
+        // the answer of the second is here
         ulong last = 0;
         bool seen_running = false;
 
@@ -193,9 +191,10 @@ public class StorageTests
                 last = progress.done;
             }
 
-            return first != null;
+            return first != null && second != null;
         });
 
+        Assert.Equal(ErrorCodes.kAborted, second.error);
         Assert.True(first.ok, first.error);
         Assert.True(seen_running, "the upload was never seen running");
         Assert.False(client.storage.progress(first_request).running);
