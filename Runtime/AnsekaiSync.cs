@@ -5,9 +5,10 @@ namespace ansekai
 {
     // Put it on an object this player makes while the game runs, like its character or a thrown crate, and it is the same object in every client of the room:
     // no code. Once the client of AnsekaiBehaviour joined a room it tells the room about the object and sends where it is every frame, the other clients
-    // make the prefab of the same name and move it smoothly. In a room whose template has a world the server checks every move against it: a way through
-    // a wall, a place inside one, too much speed or a jump is taken back and the object is put where the server last accepted it
-    // The shape the server checks with comes from a CharacterController, a CapsuleCollider, a SphereCollider or a BoxCollider of the object
+    // make the prefab of the same name, from Synced Prefabs of AnsekaiBehaviour, and move it smoothly. In a room whose template has a world the server checks
+    // every move against it: a way through a wall, a place inside one, too much speed or a jump is taken back and the object is put where the server last accepted it
+    // The shape, the speed, the step and the skin the server checks with are set in the panel, for the prefab in the template of the room. A server up to Ansekai 1.18
+    // takes them from here: the shape from a CharacterController, a CapsuleCollider, a SphereCollider or a BoxCollider of the object
     // With the authority Server it is an object placed in the scene, like a ball or a door: Export Scene sends it with the world and the server moves
     // it with physics; a player that touches it holds it for a while and moves it with the physics of Unity, the server checks those moves too
     [DisallowMultipleComponent]
@@ -25,16 +26,16 @@ namespace ansekai
         [Tooltip("The id the editor gives an object of the server, the same in every build; a client finds its object by it")]
         [SerializeField] string key_ = "";
 
-        [Tooltip("What other clients make for it, a prefab in Synced Prefabs of AnsekaiBehaviour or in a Resources folder. Empty is the name of this object")]
+        [Tooltip("What other clients make for it, a prefab with AnsekaiSync in Synced Prefabs of AnsekaiBehaviour. Empty is the name of this object")]
         [SerializeField] string prefab_ = "";
 
-        [Tooltip("Meters a second it may go at most, 0 checks no speed")]
+        [Tooltip("Only for a server up to Ansekai 1.18, meters a second at most and 0 checks no speed. On newer ones the template of the room says how fast this prefab may go, in the panel")]
         [SerializeField] float max_speed_;
 
-        [Tooltip("Stairs as high as this are no wall")]
+        [Tooltip("Only for a server up to Ansekai 1.18, stairs as high as this are no wall. On newer ones it is set in the template of the room")]
         [SerializeField] float step_ = 0.3f;
 
-        [Tooltip("Touching a wall this close is no hit")]
+        [Tooltip("Only for a server up to Ansekai 1.18, touching a wall this close is no hit. On newer ones it is set in the template of the room")]
         [SerializeField] float skin_ = 0.08f;
 
         [Tooltip("Seconds behind the room the copies of others are drawn, more is smoother on a bad network")]
@@ -200,7 +201,8 @@ namespace ansekai
             });
         }
 
-        // What the room checks: the shape of its collider, scaled, its center from the place of the object as it is now
+        // What the room is told: the shape of its collider, scaled, its center from the place of the object as it is now
+        // Servers up to Ansekai 1.18 check with it, on newer ones the template of the room decides
         SyncOptions options()
         {
             Vector3 scale = transform.lossyScale;

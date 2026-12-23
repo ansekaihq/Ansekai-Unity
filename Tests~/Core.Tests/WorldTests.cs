@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using ansekai;
@@ -103,6 +104,37 @@ public class WorldTests
     public void a_convex_has_at_most_256_points()
     {
         Assert.Throws<ArgumentException>(() => new WorldFile().convex("Rock", new Vec3(0, 0, 0), Quat.identity, new Vec3[257]));
+    }
+
+    [Theory]
+    [InlineData("https://ansekai.dev", "https://n1.example.com/", "https://n1.example.com")]
+    [InlineData("https://ansekai.dev", "https://n1.example.com:8443/game/?a=1", "https://n1.example.com:8443/game")]
+    [InlineData("http://127.0.0.1:3000", "http://127.0.0.1:3001", "http://127.0.0.1:3001")]
+    [InlineData("http://127.0.0.1:3000", "https://n1.example.com", "https://n1.example.com")]
+    [InlineData("https://ansekai.dev", "http://n1.example.com", null)]
+    [InlineData("https://ansekai.dev", "https://user@n1.example.com", null)]
+    [InlineData("https://ansekai.dev", "ftp://n1.example.com", null)]
+    [InlineData("https://ansekai.dev", "file:///tmp/world", null)]
+    [InlineData("https://ansekai.dev", "n1.example.com", null)]
+    public void a_world_only_goes_to_an_address_that_counts(string url, string named, string expected)
+    {
+        Assert.Equal(expected, WorldUpload.server_of(url, named));
+    }
+
+    [Fact]
+    public async Task a_world_whose_server_names_another_kind_of_address_stays_here()
+    {
+        using var server = new FakeServer(path => path == "/api/worlds/ticket" ? "{\"url\":\"ftp://n1.example.com\",\"ticket\":\"t\"}" : "{\"version\":1}");
+        var refused = await Assert.ThrowsAsync<WorldUploadException>(() => WorldUpload.send(server.url, "game", "key", "Arena", new byte[4]));
+
+        Assert.Equal("invalid_url", refused.error);
+        Assert.Equal(new[] { "/api/worlds/ticket" }, server.asked.ToArray());
+        Assert.Equal("invalid_url", (await Assert.ThrowsAsync<WorldUploadException>(() => WorldUpload.send("ansekai.dev", "game", "key", "Arena", new byte[4]))).error);
+
+        using var home = new FakeServer(path => path == "/api/worlds/ticket" ? "{\"url\":\"\",\"ticket\":\"t\"}" : "{\"version\":1}");
+
+        Assert.Equal(1, (await WorldUpload.send(home.url + "/", "game", "key", "Arena", new byte[4]))["version"].as_long());
+        Assert.Equal(new[] { "/api/worlds/ticket", "/api/worlds/upload" }, home.asked.ToArray());
     }
 
     [SkippableFact]

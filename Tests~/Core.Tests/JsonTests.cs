@@ -79,6 +79,29 @@ public class JsonTests
         Assert.Null(JsonValue.try_parse(text));
     }
 
+    // Reading takes a call for every level, text that nests without an end must not run out of stack: that can't be caught
+    [Fact]
+    public void refuses_text_that_nests_too_deep()
+    {
+        string lists(int levels) => new string('[', levels) + new string(']', levels);
+        string objects(int levels) => string.Concat(System.Linq.Enumerable.Repeat("{\"a\":", levels)) + "1" + new string('}', levels);
+
+        Assert.NotNull(JsonValue.try_parse(lists(260)));
+        Assert.NotNull(JsonValue.try_parse(objects(260)));
+        Assert.Null(JsonValue.try_parse(lists(1000)));
+        Assert.Null(JsonValue.try_parse(objects(1000)));
+        Assert.Null(JsonValue.try_parse(new string('[', 2000000)));
+
+        // Many next to each other are no depth
+        Assert.Equal(1000, JsonValue.parse("[" + string.Join(",", System.Linq.Enumerable.Repeat("[1]", 1000)) + "]").count);
+    }
+
+    [Fact]
+    public void a_number_json_has_no_text_for_is_written_as_null()
+    {
+        Assert.Equal("[null,null,1.5]", JsonValue.make_array().add(JsonValue.of(double.NaN)).add(JsonValue.of(double.PositiveInfinity)).add(JsonValue.of(1.5)).to_json());
+    }
+
     [Fact]
     public void wrong_kinds_give_the_fallback()
     {

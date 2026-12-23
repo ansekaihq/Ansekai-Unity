@@ -81,7 +81,7 @@ Room.leave: hemen ended işaretler; NativeBackend.room_leave dinleyiciyi hemen s
 ```
 Kendi oyuncu nesnesi (Authority.Player)               Diğer client
  LateUpdate: spawn(room) bir kez (hata olursa 5 sn sonra)  SyncRoom.heard(spawn olayı)
-  -> room.sync_spawn(options()) ----- sunucu ----->        make(): find_prefab -> Instantiate
+  -> room.sync_spawn(options()) ----- sunucu ----->        make(): Synced Prefabs -> Instantiate
  her kare: room.sync_move(poz, hız) -------------->        AnsekaiSync.become_copy
                                                            LateUpdate: draw() <- snapshot'ların Timeline harmanı,
  sunucu hareketi kontrol eder (duvar, hız, basamak)        delay_ = oda saatinden 0.1 sn geride
@@ -101,7 +101,7 @@ Ağdaki tüm konumlar sunucu eksenindedir (z ters). `to_server_axes` / `from_ser
 | `current_` (en yeni behaviour), `placed_` (anahtarla server nesneleri) | Statik bellek | Domain reload'a kadar; `close_last_run` Play başında SyncRoom tarafını temizler |
 | `NativeBackend` statikleri: `pending_`, dinleyici sözlükleri, `next_token_`, `open_`, `lock_` | Statik bellek | İşlemdeki tüm native client'lar ortak kullanır |
 | Backend başına: `tokens_`, `subscriptions_`, `rooms_`, `not_started_`, `client_` işaretçisi | Bellek | `Dispose`'a kadar |
-| Oturum (giriş) | Bir dosya: `Application.persistentDataPath/ansekai.json` (`AnsekaiOptions.storage_path`); native kütüphane yazar (nasıl korunduğu: belirsiz, bu klasörde yok) | Çalıştırmalar arası |
+| Oturum (giriş) | Her sunucu ve oyun için bir dosya: `Application.persistentDataPath/ansekai-<16 hex>.json` (`SessionFile`, `AnsekaiOptions.storage_path`), native kütüphane yalnızca makinenin kullanıcısı için yazar; WebGL derlemesinde sayfanın `localStorage`'ı; `memory_only` ile bellek | Çalıştırmalar arası |
 | Player Data, Realtime, Cache, Storage, odalar | Sunucuda (main/node), bu modülde asla | Sunucu tarafı |
 | Oda saati, snapshot'lar | `Room` / native kütüphane / `Timeline` (1 sn snapshot) | Oda yaşadıkça |
 | Veritabanı | Burada yok | - |
@@ -136,10 +136,11 @@ Ağdaki tüm konumlar sunucu eksenindedir (z ters). `to_server_axes` / `from_ser
 
 ## 6. Güvenlik sınırları
 
-- Client sonuçlar için sunucuya güvenir, ama sunucu client'a asla güvenmez: sync hareketlerini sunucu kontrol eder (duvar, hız, basamak) ve düzeltir; bu modül yalnızca poz gönderir.
+- Client sonuçlar için sunucuya güvenir, ama sunucu client'a asla güvenmez: sync hareketlerini sunucu kontrol eder (duvar, hız, basamak) ve düzeltir; bu modül yalnızca poz gönderir. Bir prefab'ın kontrol edildiği şekil ve hız odanın şablonundadır, bu modülün onlar için gönderdikleri yalnızca Ansekai 1.18'e kadarki sunucularda sayılır.
+- Nesnelerinin prefab adını diğer oyuncular söyler: yalnızca Synced Prefabs'taki, üzerinde `AnsekaiSync` olan bir prefab üretilir ve bir oda en fazla 16 başka ad için uyarır.
 - Taşıma güvenliği (TLS, post-kuantum anahtar değişimi, mühürlü Self packet'ler) native/Web SDK'da yaşar. Bu modül `insecure_tls`'i iletir; o yalnızca localhost / 127.x için kontrolleri atlar, uzak sunucuya ulaşamaz. `AnsekaiOptions` içinde `ca_pem` verilebilir.
 - Neyi kontrol eder: `url`/`game_key` boş değil; `AnsekaiClient.call` içinde `method` ve `done` null değil; boş id için `Rooms.join` null döner; params JSON nesnesi olmalı, yoksa `cannot_start`.
-- Dışarıdan neyi çözer: sunucu gövdelerini `JsonValue.try_parse` ile (JSON olmayan metinde istisna yerine null döner; olmayan yol null okunur). JSON sayıları double olduğu için büyük 64 bit sayılar 2^53 üstünde hassasiyet kaybeder.
+- Dışarıdan neyi çözer: sunucu gövdelerini `JsonValue.try_parse` ile (JSON olmayan metinde istisna yerine null döner; olmayan yol null okunur; 300 seviyeden derin metin reddedilir). JSON sayıları double olduğu için büyük 64 bit sayılar 2^53 üstünde hassasiyet kaybeder.
 - Oyun anahtarı oyunu tanıtır; sahnede (`game_key_`) ve dolayısıyla derlemede durur (gizli mi: belirsiz, herkese açık say).
 - Native metin ve byte'lar callback dönmeden kopyalanır; sonrasında hiçbir işaretçi tutulmaz.
 - Tarayıcı derlemesi `upload_file`/`download_file` kullanamaz (disk yok).

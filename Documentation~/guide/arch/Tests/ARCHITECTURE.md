@@ -119,7 +119,7 @@ There is nothing to recover in this module itself: a failed run is run again. Se
 ## 6. Security boundaries
 
 - **What it trusts**: the test server named by the env vars, the node binary (`ANSEKAI_NODE` or the first `node` in `PATH`), and `WebGL~/node_modules`. The test server uses its own certificate, so the async tests set `insecure_tls = true`; `RoomTests` instead loads the server PEM from `ANSEKAI_TLS_CA` into `ca_pem`. Both are test-only choices.
-- **What it checks**: that JSON parameters are escaped correctly (`escapes_what_a_game_puts_in_a_call`), that bad JSON is refused (`refuses_text_that_isnt_json`), that a room refuses faster moves and wall crossings (`SyncTests`, `max_speed`), that a switched-off SDK is refused (`kSdkOff`, header `X-Ansekai-SDK: unity-webgl/<version>`, separate switch for WebGL), that a world with NaN is refused (`invalid_world`), that a wrong deploy key gets 401, that a convex shape has at most 256 points.
+- **What it checks**: that JSON parameters are escaped correctly (`escapes_what_a_game_puts_in_a_call`), that bad JSON is refused (`refuses_text_that_isnt_json`, `refuses_text_that_nests_too_deep`), that every server and game has its own session file and that memory only writes none (`SessionTests`), that a world only goes to an address that counts (`WorldTests`), that a room refuses faster moves and wall crossings (`SyncTests`, `max_speed`), that a switched-off SDK is refused (`kSdkOff`, header `X-Ansekai-SDK: unity-webgl/<version>`, separate switch for WebGL), that a world with NaN is refused (`invalid_world`), that a wrong deploy key gets 401, that a convex shape has at most 256 points.
 - **Secrets**: the game key, deploy key and `ANSEKAI_GAME_ID` come only from environment variables, never from files in this module. The `Samples~/CubeParty` key field is empty by default.
 - **Bridge input**: the C# side is trusted, so `command` does not validate beyond "unknown command throws". The host reads stdin only from its parent process.
 - **Side effect warning**: the world upload test writes a real new world version on a real server.
@@ -128,7 +128,7 @@ There is nothing to recover in this module itself: a failed run is run again. Se
 
 - Download in the bridge moves in 1 MiB pieces (`kChunk`); this also sets the progress step. Upload through the Web SDK is one request, so progress changes only at the end.
 - Storage tests move 3 MB (file), 12 MB (bridge) and 40 MB (queue, resume) of data; slow networks may hit the 60 s limit.
-- Sample: cube `max_speed` 11, tick 16 per second, 6 gems, pick distance 1.1 m, `sync_move` sent every frame.
+- Sample: cube `max_speed` 11 (for servers up to Ansekai 1.18), tick 16 per second, 6 gems, pick distance 1.1 m, `sync_move` sent every frame.
 - The Core timeline keeps about 1 second of snapshots by default in the tests that set it (`new Timeline(1, 1.0)`).
 - `jslib.test.mjs` uses a 1 MB fake heap and a jslib of more than 20000 characters is expected.
 - Each bridge call over stdin/stdout costs one process round trip, acceptable for tests, not meant for speed.
@@ -147,7 +147,7 @@ There is nothing to recover in this module itself: a failed run is run again. Se
 | `WorldTests.cs` | four tests need nothing; the live one needs `ANSEKAI_URL`, `ANSEKAI_GAME_ID`, `ANSEKAI_DEPLOY_KEY` |
 | `WebGL~/test/jslib.test.mjs` | a built `ansekai.jslib` |
 
-Commands (from the CI workflow files): `dotnet test Tests~/Core.Tests`; `npm ci` and `npm test` in `WebGL~`; `dotnet build Tests~/Core.WebGL`; `dotnet build Tests~/Sample.Check` and again with `-p:Input=new`. The release workflow runs `dotnet test Tests~/Core.Tests` and leaves `Tests~`, `WebGL~` out of the package tarball.
+Commands (from the CI workflow files): `dotnet test Tests~/Core.Tests`; `npm ci --ignore-scripts` and `npm test` in `WebGL~`; `dotnet build Tests~/Core.WebGL`; `dotnet build Tests~/Sample.Check` and again with `-p:Input=new`. The release workflow makes the package, checks its native libraries against `tools~/native.json` and runs `dotnet test Tests~/Core.Tests` and leaves `Tests~`, `WebGL~` out of the package tarball; a job of its own publishes that tarball.
 
 ## 9. How to add / change
 

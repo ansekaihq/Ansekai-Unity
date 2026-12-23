@@ -1,5 +1,5 @@
-# A tag like v1.0.0 makes the package: the libraries of the latest release of Ansekai-Native go into it, it is tested once more and it comes out as a
-# tarball of the release and as a tag that a Unity project installs from git
+# A tag like v1.0.0 makes the package: the libraries of the release of Ansekai-Native that tools~/native.json names go into it, it is tested once more
+# and it comes out as a tarball of the release and as a tag that a Unity project installs from git
 #   Package Manager > Add package from git URL: https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.0.0
 # Without a tag it only builds the package and tests it, nothing is published
 
@@ -10,38 +10,48 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
-# Read only, a job that writes asks for it on its own
+# Read only, a job that writes asks for it on its own. The actions are named by their commit, a tag can be moved to other code
 permissions:
   contents: read
 
 jobs:
+  # The code of the package, of its tests and of the libraries runs here, where nothing can be published
   package:
     name: Package
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
+    outputs:
+      native: ${{ steps.native.outputs.tag }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 8.0.x
 
-      # The libraries of every platform, from the release the package is made with, its tag goes into the notes
+      # The libraries of every platform, from the release that was tried with the package. A release that forgot to take the newest one stops here:
+      # python3 tools~/pin-native.py <tag> takes it
       - name: Take the libraries
+        id: native
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          native_tag=$(gh release view --repo ansekaihq/Ansekai-Native --json tagName --jq .tagName)
-          echo "NATIVE_TAG=$native_tag" >> "$GITHUB_ENV"
+          tag=$(python3 -c "import json; print(json.load(open('tools~/native.json'))['tag'])")
+          newest=$(gh release view --repo ansekaihq/Ansekai-Native --json tagName --jq .tagName)
+
+          if [ "$tag" != "$newest" ]; then
+            echo "::error file=tools~/native.json::the package takes Ansekai-Native $tag and the newest is $newest"
+            test "$GITHUB_REF_TYPE" != tag
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           mkdir natives
-          gh release download "$native_tag" --repo ansekaihq/Ansekai-Native --dir natives
+          gh release download "$tag" --repo ansekaihq/Ansekai-Native --dir natives
           ls -l natives
 
       - name: Put them in the package
-        run: python3 tools~/assemble.py natives --require-all
+        run: python3 tools~/assemble.py natives --require-all --check
 
       # The version of the package is the tag, a build without a tag keeps the one of package.json
       - name: Set the version
@@ -56,38 +66,61 @@ jobs:
           open("package.json", "a").write("\n")
           PY
 
+      # The tarball is written before anything of it runs, and outside of the folder it holds, tar can't read a folder that grows while it reads
+      - name: Make the tarball
+        run: |
+          mkdir "$RUNNER_TEMP/package"
+          version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
+          tarball="$RUNNER_TEMP/package/dev.ansekai.sdk-$version.tgz"
+          tar --exclude='./.git' --exclude='./.github' --exclude='./Tests~' --exclude='./tools~' --exclude='./WebGL~' --exclude='./native' --exclude='./natives' \
+              --transform 's,^\./,package/,' -czf "$tarball" .
+          tar -tzf "$tarball" | grep -E "package.json$|Plugins/.*\.(so|dll|dylib|a|jslib)$"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+
       # The linux library is the one that runs here: the core of the package against it, before anything goes out
       - name: Test the core against the library
         run: dotnet test Tests~/Core.Tests
         env:
           ANSEKAI_LIB: ${{ github.workspace }}/Runtime/Plugins/Linux/x86_64/libansekai.so
 
-      # The tarball is written outside of the folder it holds, tar can't read a folder that grows while it reads
-      - name: Make the tarball
-        run: |
-          version=$(python3 -c "import json; print(json.load(open('package.json'))['version'])")
-          tarball="$RUNNER_TEMP/dev.ansekai.sdk-$version.tgz"
-          tar --exclude='./.git' --exclude='./.github' --exclude='./Tests~' --exclude='./tools~' --exclude='./WebGL~' --exclude='./native' --exclude='./natives' \
-              --transform 's,^\./,package/,' -czf "$tarball" .
-          echo "TARBALL=$tarball" >> "$GITHUB_ENV"
-          tar -tzf "$tarball" | grep -E "package.json$|Plugins/.*\.(so|dll|dylib|a|jslib)$"
+  # The tag a project installs from: the tree of the release with the libraries in it, which main never holds
+  # This job may write, so it runs nothing of the package: it takes the finished tarball and hands it out
+  publish:
+    name: Publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package
-          path: ${{ env.TARBALL }}
+          path: ${{ runner.temp }}/package
 
-      # The tag a project installs from: the tree of the release with the libraries in it, which main never holds
       - name: Publish
-        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NATIVE_TAG: ${{ needs.package.outputs.native }}
         run: |
           version="${GITHUB_REF_NAME#v}"
+          tarball="$RUNNER_TEMP/package/dev.ansekai.sdk-$version.tgz"
+          tar -xzf "$tarball" --strip-components=1 package/package.json package/Runtime
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -f package.json Runtime
           git commit -m "chore: put the libraries of Ansekai Native $NATIVE_TAG in the package of $version"
           git tag "upm/v$version"
-          # The checkout keeps no token for the steps before this one, the push names it here alone
+          # The checkout keeps no token, the push names it here alone
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "upm/v$version"
-          gh release create "$GITHUB_REF_NAME" "$TARBALL" --title "Ansekai for Unity $version" \
+          gh release create "$GITHUB_REF_NAME" "$tarball" --repo "$GITHUB_REPOSITORY" --title "Ansekai for Unity $version" \
             --notes "The package made with the libraries of Ansekai Native $NATIVE_TAG. Install from git: \`https://github.com/ansekaihq/Ansekai-Unity.git#upm/v$version\`"

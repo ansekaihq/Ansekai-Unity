@@ -28,11 +28,6 @@ namespace UnityEngine
         public override int GetHashCode() => 0;
     }
 
-    public static class Resources
-    {
-        public static T Load<T>(string path) where T : Object => null;
-    }
-
     public static class Debug
     {
         public static void LogError(object message) { }
@@ -344,6 +339,13 @@ namespace UnityEditor
     }
 
     public static class EditorPrefs
+    {
+        public static string GetString(string key, string fallback) => fallback;
+        public static void SetString(string key, string value) { }
+        public static void DeleteKey(string key) { }
+    }
+
+    public static class SessionState
     {
         public static string GetString(string key, string fallback) => fallback;
         public static void SetString(string key, string value) { }

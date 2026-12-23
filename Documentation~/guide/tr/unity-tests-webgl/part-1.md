@@ -112,7 +112,7 @@ Oda callback'i, `client_.poll()` tarafından çağrılır. `change.type` üzerin
 - `Closed`, `Kicked`, `Lost`: durum "Out of the arena: <type>".
 
 #### `void spawn_cube()`
-Benim küpümü yapar. x ve z üzerinde -8..8 arasında rastgele bir başlangıç seçer, zeminin 0.5 m üstünde bir Unity küp ilkeli (primitive) oluşturur ve `SyncOptions` ile `room_.sync_spawn` çağırır: `prefab = kCube`, `shape = SyncShape.Box`, `box = (1,1,1)`, `center = (0,0.5,0)`, `max_speed = 11` (oda daha hızlı hamleleri reddeder), `position = start.to_server_axes()`. Callback, `ok` ise `mine_object_` değerini saklar, değilse hatayı gösterir. Uç durum: callback çalışana kadar `mine_object_` 0'dır ve `Update` küpü hareket ettirmez.
+Benim küpümü yapar. x ve z üzerinde -8..8 arasında rastgele bir başlangıç seçer, zeminin 0.5 m üstünde bir Unity küp ilkeli (primitive) oluşturur ve `SyncOptions` ile `room_.sync_spawn` çağırır: `prefab = kCube`, `shape = SyncShape.Box`, `box = (1,1,1)`, `center = (0,0.5,0)`, `max_speed = 11` (Ansekai 1.18'e kadarki bir sunucuda oda daha hızlı hamleleri reddeder, yenilerinde bunu şablon söyler), `position = start.to_server_axes()`. Callback, `ok` ise `mine_object_` değerini saklar, değilse hatayı gösterir. Uç durum: callback çalışana kadar `mine_object_` 0'dır ve `Update` küpü hareket ettirmez.
 
 #### `void spawned(JsonValue data)`
 Oda bir nesnenin var olduğunu söylediğinde çağrılır. Nesnenin `authority` değeri `"server"` ise: `key` değeri `"ball"` ise `ball_object_` saklanır, top küresi bir kez oluşturulur, çapa göre ölçeklenir ve turuncuya boyanır. Diğer sunucu nesneleri yok sayılır. Aksi halde bu bir oyuncunun küpüdür: zaten biliniyorsa dönülür; değilse bir küp ilkeli oluşturulur ve `owner` hatırlanır. Not: benim kendi küpümü de alıyor mu? (belirsiz: SyncTests, spawn eden kişinin kendi `SyncSpawned` olayını duymadığını gösteriyor, yani buraya yalnızca diğer oyuncuların küpleri gelir.)
@@ -207,6 +207,12 @@ Var olmayan bir yolda `json["x"]["y"][3]` bir null değerdir, istisna yok. Bir s
 #### `refuses_text_that_isnt_json` (Theory, 10 durum)
 Boş, `{`, `{"a":}`, `{"a" 1}`, `[1,2`, `"open`, `tru`, `1 2` (iki değer), `"\x"` (kötü kaçış), `"\u12"` (kısa unicode). `parse` `FormatException` fırlatır; `try_parse` null döner.
 
+#### `refuses_text_that_nests_too_deep`
+260 seviyelik diziler ya da nesneler okunur, 1000 ve iki milyon seviye reddedilir; yan yana bin dizi derinlik sayılmaz.
+
+#### `a_number_json_has_no_text_for_is_written_as_null`
+`NaN` ve sonsuz `null` olarak yazılır.
+
 #### `wrong_kinds_give_the_fallback`
 Bir dize üzerinde `as_long(7)` 7 verir; bir dizeden geçen yol null verir; `JsonValue.of(1).set("a",1)` `InvalidOperationException` fırlatır (bir sayıya alan atanamaz).
 
@@ -228,6 +234,9 @@ Farkın 1e-9'dan küçük olduğunu doğrular.
  
 #### `old_snapshots_go_and_the_two_newest_stay`
 `new Timeline(1, 1.0)` 1 saniye tutar. 100, 101, 103 eklendikten sonra 100'de örnekleme 2 verir (100 anlık görüntüsü atıldı, en yeni ikisi kaldı). `clear()` onu boşaltır; örnekleme false döner.
+
+#### `a_time_that_is_no_number_has_no_place_in_the_line`
+`NaN` ya da sonsuzdaki bir anlık görüntü atılır, `NaN`'da örnekleme sonuncuyu verir.
 
 #### `refuses_the_wrong_number_of_numbers`
 Yanlış sayıda değerle `push` ve yanlış boyutta çıktıyla `sample`, `ArgumentException` fırlatır; `new Timeline(0)` `ArgumentOutOfRangeException` fırlatır.
@@ -320,6 +329,14 @@ Aynı e-postayı iki kez kaydetmek `ErrorCodes.kEmailTaken` verir ve oyuncu yokt
 
 #### `a_call_with_nobody_signed_in_is_told_so`
 Oturum yokken `auth.me`, SDK'nın kendisi tarafından yanıtlanır (sunucu çağrısı yok): `ok` true ve `player` null.
+
+### `Tests~/Core.Tests/SessionTests.cs` — oturumun durduğu yer
+
+Geçici bir klasörde `SessionFile`: başka bir sunucu ya da oyunun dosyası başkadır ve ad hiç değişmez, önceki sürümün `ansekai.json`'ını yalnızca ilk client alır, `forget` hiçbir şey bırakmaz. İki test bir `FakeServer`'a karşı misafir girişi yapar: `a_native_client_writes_no_session_in_memory_only` (kütüphane ister) ve `a_webgl_build_keeps_the_session_in_the_page_unless_it_is_memory_only` (node ister).
+
+### `Tests~/Core.Tests/FakeServer.cs` — bir testin sunucusu
+
+`FakeServer(answer)`, `HttpListener` ile 127.0.0.1'in boş bir portunu dinler. `answer(path)` bir yolun JSON'unu verir, null 404 demektir; `asked` yolları sırayla tutar.
 
 ### `Tests~/Core.Tests/ModuleTests.cs` — Content, Data, Cache, Plugins, Realtime
 
@@ -448,7 +465,7 @@ Bir WebGL derlemesi her HTTP çağrısında kendine `unity-webgl` der ve oyun sa
 | `CubeParty.kArena` | 19.4 | küp konumunun x ve z üzerindeki sınırı |
 | `CubeParty.kBallRadius` | 0.6 | top yarıçapı, m |
 | `CubeParty.kCube` | `res://cube.tscn` | Godot demosuyla paylaşılan prefab adı |
-| cube `max_speed` | 11 | odanın küp için izin verdiği hız |
+| cube `max_speed` | 11 | Ansekai 1.18'e kadarki bir sunucuda odanın küp için izin verdiği hız |
 | cube template | `cubes`, tick 16 | örneğin oda şablonu ve hızı |
 | gems | 6, -17..17 arasında doğar | `ansekai.start` içinde yapılır |
 | pick distance | x ve z üzerinde 1.1, y < 1.6 | bir küp mücevheri aldığında |

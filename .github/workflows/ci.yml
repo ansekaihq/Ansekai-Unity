@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
 
-# Read only, a job that writes asks for it on its own
+# Read only, a job that writes asks for it on its own. The actions are named by their commit, a tag can be moved to other code
 permissions:
   contents: read
 
@@ -14,15 +14,15 @@ jobs:
     name: Core tests
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 8.0.x
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: ansekaihq/Ansekai-Native
@@ -34,7 +34,7 @@ jobs:
           cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
           cmake --build native/build --parallel 4
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -42,7 +42,7 @@ jobs:
       - name: Build and test the WebGL bridge
         working-directory: WebGL~
         run: |
-          npm ci
+          npm ci --ignore-scripts
           node build.mjs
           git diff --exit-code ../Runtime/Plugins/WebGL/ansekai.jslib
           npm test
@@ -65,7 +65,7 @@ jobs:
     name: Every file has its .meta
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

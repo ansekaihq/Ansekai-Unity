@@ -8,7 +8,7 @@ The first group is the `Editor` folder. Code in `Editor` only runs inside the Un
 
 Some words first. **Ansekai** is the game backend (the server side: accounts, rooms, plugins, storage, physics). A **world** is the saved still collision shape of a level (boxes, spheres, meshes, terrains) that the server uses for physics and anti-cheat; it is shown in the **Worlds** tab of the panel (the admin web page). A **collider** is Unity's invisible physics shape. A **room** is one running match on the server. **Main** is the central Ansekai server that owns accounts and the API; the **home** of a game is the server (node) where that game lives; an upload goes to the main first for a ticket and then to the home. A **deploy key** is a secret key of a game that is allowed to write (made in the panel, Settings > Deploy keys). **AnsekaiSync** is a component that syncs a GameObject's position over the network; its **authority** says who moves it (player or server). **AnsekaiIgnore** is a marker component: put it on an object to keep it out of the export. **Native libraries** are the compiled C++ SDK core (from the repo Ansekai-Native) that the Unity package loads at run time.
 
-The second group is `tools~`, three Python scripts used by the people who release the package (not by game developers). Unity skips any folder whose name ends with `~`, so these scripts are never imported as assets. They put native libraries into the package (`assemble.py`), write the `.meta` files Unity needs (`make-meta.py`), and build the folder for the Unity Asset Store (`make-asset-store.py`).
+The second group is `tools~`, four Python scripts used by the people who release the package (not by game developers). Unity skips any folder whose name ends with `~`, so these scripts are never imported as assets. They put native libraries into the package (`assemble.py`), name the release of Ansekai-Native they come from (`pin-native.py`), write the `.meta` files Unity needs (`make-meta.py`), and build the folder for the Unity Asset Store (`make-asset-store.py`).
 
 ## How it works from start to finish
 
@@ -16,7 +16,7 @@ Export of a scene:
 
 ```
 You: Ansekai > Export Scene...            (SceneExport.open)
-  -> window opens, fields load from EditorPrefs (OnEnable)
+  -> window opens, fields load from EditorPrefs, the deploy key from SessionState (OnEnable)
   -> you press Export                       (OnGUI -> export)
        -> gather()  walks every loaded scene, every Collider
             -> unique_key()  gives each server-moved object a key
@@ -61,7 +61,7 @@ Sets `PlayerSettings.Android.forceInternetPermission = true`. Side effect: it ch
 An `EditorWindow` (a window in the Editor). Its comment states the rules: the still collision of the open scenes goes to the Worlds of the game as a locked world; a new export of the same world name is its next version. Every enabled collider that is not a trigger and has no Rigidbody goes in as a still body; one under `AnsekaiIgnore` stays out; an object with `AnsekaiSync` of authority Server goes in as an "object that moves" with its key; one with a player authority stays out. Namespace `ansekai.editor`. It uses `JsonValue`, `AnsekaiSync`, `AnsekaiIgnore`, `to_vec3`, `to_quat` from the runtime part of the package.
 
 #### `kPrefix` (const string, `"ansekai.export."`)
-Start of every EditorPrefs key. The comment says the deploy key is a secret: it stays in the preferences of this machine and never in the project (so it is not committed to git).
+Start of every EditorPrefs and SessionState key. The deploy key is a secret: it stays in the memory of the editor (`SessionState`) until it closes, never in the project nor in the preferences.
 
 #### `kMaxHeightfield` (const int, `2049`)
 The biggest terrain grid side (samples per side) the server takes. `add_terrain` halves finer terrains until they fit.
@@ -76,20 +76,20 @@ Opens (or focuses) the window with the title "Export to Ansekai", as a floating 
 Builds an EditorPrefs key: `kPrefix` + the hex hash of `Application.dataPath` + `"."` + name. Why: so two different projects on the same machine keep separate settings. Edge case: `GetHashCode` of a string can differ between runs on some .NET runtimes (unclear: not checked whether Unity's Mono gives a stable value; if it does not, the saved values would not be found again).
 
 #### `OnEnable()`
-Unity calls it when the window opens. Loads `url_`, `game_id_`, `deploy_key_` from EditorPrefs (empty if missing). `name_` is loaded from a key that contains the active scene name; if none was saved, the world name defaults to the active scene's name.
+Unity calls it when the window opens. Loads `url_` and `game_id_` from EditorPrefs (empty if missing). `deploy_key_` comes from `SessionState`, or from `ANSEKAI_DEPLOY_KEY` of the environment like in the CLI; one an earlier version left in EditorPrefs is moved out of there the first time. `name_` is loaded from a key that contains the active scene name; if none was saved, the world name defaults to the active scene's name.
 
 #### `OnGUI()`
 Draws the window each frame: a help box, text fields Server, Game id, Deploy key (password field, so it is hidden), World; the Export button; and the status box if `status_` is not empty. The button is disabled (`DisabledScope`) while sending or when any of the four values is empty. The label is "Sending..." while `sending_` is true. Clicking calls `export()`.
 
 #### `export()` (async void)
 The main action. Steps in order:
-1. Saves the four values (trimmed) to EditorPrefs. The deploy key is therefore written to the machine's preferences in plain form (EditorPrefs is not encrypted; stated in code only as "stays in the preferences of this machine").
+1. Saves the url, the game id and the name (trimmed) to EditorPrefs and the deploy key to `SessionState`, which is gone when the editor closes.
 2. Calls `gather(skipped)`. `skipped` is a list of text notes for colliders that could not be exported.
 3. If `world.bodies == 0 && world.objects == 0`, sets status "The open scenes have no still collider." and returns.
 4. Builds a `source` JSON object: engine `"unity"`, Unity version, active scene name. It goes into the file for information.
 5. Sets `sending_`, shows "Sending N bodies...", repaints.
 6. Awaits `WorldUpload.send(...)` with `world.to_bytes(source)`. On success the status shows name, version (`answer["version"]`), body count and triangle count from the server's answer, the count of moving objects from the local file, and "Left out: ..." with the skipped list if any.
-7. Errors: `WorldUploadException` with status 401 shows "The deploy key isn't one of this game that writes."; other server refusals show "The server refused it: " + message; any other exception shows "It couldn't be sent: " + message. The `finally` block always clears `sending_` and repaints.
+7. Errors: `WorldUploadException` with status 401 shows "The deploy key isn't one of this game that writes."; other server refusals show "The server refused it: " + message; status 0 (`invalid_url`) and any other exception show "It couldn't be sent: " + message. The `finally` block always clears `sending_` and repaints.
 
 Being `async void`, an exception thrown outside the try (for example in `gather`) is not caught by the window and goes to Unity's log. Calling `export` twice quickly is blocked only by the disabled button. Note the `bodies` count in the "Sending" message is only the still bodies. Called only from `OnGUI`.
 
@@ -178,25 +178,32 @@ A single shared `HttpClient` with a 5 minute timeout (`TimeSpan.FromMinutes(5)`)
 
 #### `send(url, game_id, deploy_key, name, file, cancel = default)` (public static async, returns `Task<JsonValue>`)
 Parameters: server base URL, game id, deploy key, world name, file bytes, optional cancellation token. Returns the server's JSON answer: `{"version", "world": {"id","name","bodies","triangles","size",...}}`. Steps:
-1. Remove trailing `/` from the URL.
+1. Remove trailing `/` from the URL; one that isn't `https://` or `http://` throws `invalid_url`.
 2. `POST {url}/api/worlds/ticket` with JSON `{"gameId": ...}` and header `Authorization: Bearer <deploy key>`. This asks the main server for a ticket (a short permission to upload).
-3. Read `ticket["url"]` (the home of the game). If empty, use the original URL.
+3. Read `ticket["url"]` (the home of the game). If empty, use the original URL. An address that `server_of` refuses throws `invalid_url` and the world goes nowhere.
 4. `POST {home}/api/worlds/upload?name=<escaped>&engine=unity` with the file as `application/octet-stream` and the header `X-Ansekai-Ticket: <ticket>`.
 5. Return the answer.
 A world with that name gets the file as its next version; a new locked world is made when there is none. Errors: a refusal throws `WorldUploadException`; network errors and timeouts throw the usual .NET exceptions. The name is URL-escaped with `Uri.EscapeDataString`. If the answer has no `"ticket"` field, an empty ticket is sent and the server will refuse it (unclear: the exact server error is not in this file).
+
+#### `server_of(url, named)` (internal static)
+The address the server named for the home, without its query: null unless it is `http` or `https` without a user in it, and `https` when the url of the window is.
 
 #### `answer(request, cancel)` (private static async)
 Sends a request with `http_`, disposes the request and response, reads the body as text, parses it with `JsonValue.try_parse` (an empty object if it is not JSON). If the status is not a success, throws `WorldUploadException(status, json["error"] or "http_<status>", json["message"])`. Otherwise returns the JSON.
 
 ### `tools~/assemble.py` — put native libraries in the package
 
-Usage: `python3 tools~/assemble.py <folder> [--require-all]`, run from the repo root. The folder holds the files of a release of Ansekai-Native under their asset names. The libraries are not kept in git; a release assembles them. It is referenced by the README and by the release workflow (`.github/workflows/release.yml`, with `--require-all`); the CI workflow runs `make-meta.py` directly.
+Usage: `python3 tools~/assemble.py <folder> [--require-all] [--check]`, run from the repo root. The folder holds the files of a release of Ansekai-Native under their asset names. The libraries are not kept in git; a release assembles them. It is referenced by the README and by the release workflow (`.github/workflows/release.yml`, with `--require-all --check`); the CI workflow runs `make-meta.py` directly.
 
 #### `LIBRARIES` (dict)
 Release asset name to package path: `ansekai-windows-x86_64.dll` to `Runtime/Plugins/Windows/x86_64/ansekai.dll`; `libansekai-macos.dylib` to `Runtime/Plugins/macOS/libansekai.dylib`; `libansekai-linux-x86_64.so` to `Runtime/Plugins/Linux/x86_64/libansekai.so`; `libansekai-android-arm64.so` to `Runtime/Plugins/Android/arm64-v8a/libansekai.so`; `libansekai-ios-arm64.a` to `Runtime/Plugins/iOS/libansekai.a`.
 
 #### `main()`
-Takes the non-`--` arguments; there must be exactly one and it must be a folder, otherwise exits printing the module docstring (usage). For each library it copies the file (creating folders) and prints `placed <target>`; missing ones are collected and printed as `missing: ...`. With `--require-all`, any missing file stops with "a release of the package needs every library". At the end it runs `make-meta.py` (next to it) with the same Python, `check=True`. Note the copy is not undone if it later fails. Targets are relative paths, so the current folder must be the repo root. `main()` is called at the bottom unconditionally (no `if __name__` guard), so importing the file runs it.
+Takes the non-`--` arguments; there must be exactly one and it must be a folder, otherwise exits printing the module docstring (usage). For each library it copies the file (creating folders) and prints `placed <target>`; missing ones are collected and printed as `missing: ...`. With `--check`, `check(folder)` first compares the SHA-256 of every library with `tools~/native.json` and stops at one that differs. With `--require-all`, any missing file stops with "a release of the package needs every library". At the end it runs `make-meta.py` (next to it) with the same Python, `check=True`. Note the copy is not undone if it later fails. Targets are relative paths, so the current folder must be the repo root. `main()` is called at the bottom unconditionally (no `if __name__` guard), so importing the file runs it.
+
+### `tools~/pin-native.py` — names the native release of the package
+
+Usage: `python3 tools~/pin-native.py <tag>`, run from the repo root, needs `gh`. Downloads the libraries of that release of Ansekai-Native and writes `tools~/native.json`: `{"tag", "sha256": {asset: digest}}`. The release workflow takes exactly that release, checks the libraries with `assemble.py --check`, and stops on a tag when a newer native release is out, so a new one isn't forgotten.
 
 ### `tools~/make-asset-store.py` — builds the Asset Store folder
 
@@ -251,8 +258,8 @@ Writes metas for `package.json`, `README.md`, `LICENSE`, `CHANGELOG.md` if they 
 
 | Name | Value | Meaning |
 |---|---|---|
-| `kPrefix` (SceneExport) | `"ansekai.export."` | start of EditorPrefs keys |
-| EditorPrefs keys | `url`, `game`, `deploy_key`, `name.<scene>` | saved per project (hash of `Application.dataPath`) |
+| `kPrefix` (SceneExport) | `"ansekai.export."` | start of EditorPrefs and SessionState keys |
+| EditorPrefs keys | `url`, `game`, `name.<scene>`; `deploy_key` is in SessionState | saved per project (hash of `Application.dataPath`) |
 | `kMaxHeightfield` | 2049 | biggest terrain side sent; finer is halved |
 | `WorldFile.kMaxConvexPoints` | 256 | most points of a convex hull; over this a mesh is sent as triangles |
 | `Surface.friction` default | 0.6 | friction when none is given |
@@ -264,13 +271,15 @@ Writes metas for `package.json`, `README.md`, `LICENSE`, `CHANGELOG.md` if they 
 | Upload route | `POST /api/worlds/upload?name=&engine=unity` | header `X-Ansekai-Ticket` |
 | `callbackOrder` | 0 | order of the Android preprocess step |
 | `--require-all` | flag | assemble.py fails if a library is missing |
+| `--check` | flag | assemble.py fails if a library isn't the one of `tools~/native.json` |
 | `LIBRARIES` (assemble) | 5 release assets | windows, macos, linux, android arm64, ios arm64 |
 | New key length | 12 hex chars | from a GUID, in `unique_key` |
 | Capsule straight part limit | 0.001 | below it, a capsule is sent as a sphere |
 
 ## Things that bite
 
-- The deploy key is saved in EditorPrefs on the machine. It is not in the project.
+- The deploy key is asked again after the editor was closed, unless `ANSEKAI_DEPLOY_KEY` is in its environment.
+- A release of the package takes the release of Ansekai-Native in `tools~/native.json`: run `tools~/pin-native.py` after every release of the native SDK.
 - `unique_key` changes your scene (writes `key_` and marks it dirty) while exporting. Save the scene afterwards or the keys will change again next time.
 - The key set is per scene, not across scenes, so two scenes open together can hold the same key (see `gather`).
 - Only `AnsekaiSync` with authority Server, with the sync and the collider on the same GameObject and being its first collider, is exported as a moving object. A sync with player authority, or on a parent of the collider, is skipped without a message.

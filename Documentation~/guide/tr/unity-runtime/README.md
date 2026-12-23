@@ -49,6 +49,7 @@ Karşılaşacağın proje kelimeleri:
 | `Runtime/Core/AnsekaiLog.cs` | SDK hatalarının gittiği tek kanca (on_error) | [bölüm 1](part-1.md#runtimecoreansekailogcs--sdk-hatalarının-gittiği-yer) |
 | `Runtime/Core/AnsekaiOptions.cs` | Bir client'ın başlangıç ayarları (url, oyun anahtarı, zaman aşımı, thread, TLS, depolama yolu) | [bölüm 1](part-1.md#runtimecoreansekaioptionscs--bir-clientın-başlangıç-ayarları) |
 | `Runtime/Core/AnsekaiResult.cs` | Ham bir çağrının sonucu: durum, hata, gövde, protokol, byte'lar | [bölüm 1](part-1.md#runtimecoreansekairesultcs--ham-bir-çağrının-nasıl-bittiği) |
+| `Runtime/Core/SessionFile.cs` | Oturumun durduğu dosya, her sunucu ve oyun için ayrı | [bölüm 1](part-1.md#runtimecoresessionfilecs--oturumun-durduğu-dosya) |
 | `Runtime/Core/ErrorCodes.cs` | Hata kodu metinleri | [bölüm 1](part-1.md#runtimecoreerrorcodescs--hata-kodu-metinleri) |
 | `Runtime/Core/JsonValue.cs` | Küçük JSON ağacı, okuyucu ve yazıcı | [bölüm 1](part-1.md#runtimecorejsonvaluecs--küçük-bir-json-kütüphanesi) |
 | `Runtime/Core/Auth.cs` | Hesaplar, misafirler, Google, oturum olayları, giriş yapmış oyuncu | [bölüm 1](part-1.md#runtimecoreauthcs--hesaplar-ve-misafirler) |

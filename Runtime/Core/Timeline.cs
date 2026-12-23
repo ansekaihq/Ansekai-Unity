@@ -39,11 +39,17 @@ namespace ansekai
         public int count { get; }
 
         // Add a snapshot, one older than the newest goes in its place, the ones older than the kept time go but the two newest always stay
+        // A time that is no number has no place in the line, such a snapshot is dropped
         public void push(double time, double[] values)
         {
             if (values == null || values.Length < count)
             {
                 throw new ArgumentException("a snapshot holds " + count + " numbers", nameof(values));
+            }
+
+            if (double.IsNaN(time) || double.IsInfinity(time))
+            {
+                return;
             }
 
             var copy = new double[count];
@@ -68,7 +74,7 @@ namespace ansekai
         }
 
         // Write the numbers at a time to output, blended between the two snapshots around it, false while there is none
-        // Before the first snapshot and after the last one the sides are that snapshot
+        // Before the first snapshot and after the last one the sides are that snapshot, a time that is no number gives the last
         // Bit i of angles marks number i as an angle in radians, it turns the short way around
         public bool sample(double time, double[] output, uint angles = 0)
         {
@@ -92,7 +98,7 @@ namespace ansekai
                 return true;
             }
 
-            if (time >= last.time)
+            if (time >= last.time || double.IsNaN(time))
             {
                 Array.Copy(last.values, output, count);
 

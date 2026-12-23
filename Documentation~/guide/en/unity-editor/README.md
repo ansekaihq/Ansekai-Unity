@@ -20,7 +20,7 @@ Words: **Ansekai** = the game backend. **main** = the central server (accounts, 
  release people / CI --> assemble.py --> make-meta.py ;  make-asset-store.py
 ```
 
-Who calls it: Unity (menu item, build callback), the developer (clicks), CI (`.github/workflows/release.yml` runs `assemble.py --require-all`; `ci.yml` runs `make-meta.py` and checks nothing changes). What it calls: the Ansekai HTTP routes `POST /api/worlds/ticket` and `POST /api/worlds/upload`, Unity Editor APIs, `git`, `tar`, the `typst` Python module.
+Who calls it: Unity (menu item, build callback), the developer (clicks), CI (`.github/workflows/release.yml` runs `assemble.py --require-all --check`; `ci.yml` runs `make-meta.py` and checks nothing changes). What it calls: the Ansekai HTTP routes `POST /api/worlds/ticket` and `POST /api/worlds/upload`, Unity Editor APIs, `git`, `tar`, the `typst` Python module.
 
 ## Files
 
@@ -32,6 +32,7 @@ Who calls it: Unity (menu item, build callback), the developer (clicks), CI (`.g
 | `Editor/World/WorldUpload.cs` | `WorldUpload.send`, `WorldUploadException`: the two HTTP calls | [part-1](part-1.md#editorworldworlduploadcs--sends-the-file-to-the-server) |
 | `Editor/Ansekai.Editor.asmdef` | assembly definition: name `Ansekai.Editor`, Editor platform only, references `Ansekai.Runtime` | (this file only, no part entry) |
 | `tools~/assemble.py` | `LIBRARIES`, `main`: copies native libraries into `Runtime/Plugins` | [part-1](part-1.md#toolsassemblepy--put-native-libraries-in-the-package) |
+| `tools~/pin-native.py` | `main`: writes `tools~/native.json`, the native release of the package with its digests | [part-1](part-1.md#toolspin-nativepy--names-the-native-release-of-the-package) |
 | `tools~/make-asset-store.py` | `KEPT`, `PLAIN_IMPORTER`, `meta`, `main`: Asset Store folder | [part-1](part-1.md#toolsmake-asset-storepy--builds-the-asset-store-folder) |
 | `tools~/make-meta.py` | `ROOTS`, `PLUGINS`, `LIBRARIES`, `plugin_importer`, `write`: missing `.meta` files | [part-1](part-1.md#toolsmake-metapy--writes-missing-meta-files) |
 

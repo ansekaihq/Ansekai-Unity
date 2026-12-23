@@ -112,7 +112,7 @@ The room callback, called from `client_.poll()`. A switch on `change.type`:
 - `Closed`, `Kicked`, `Lost`: status "Out of the arena: <type>".
 
 #### `void spawn_cube()`
-Makes my cube. Picks a random start in -8..8 on x and z, creates a Unity cube primitive 0.5 m above the floor, and calls `room_.sync_spawn` with `SyncOptions`: `prefab = kCube`, `shape = SyncShape.Box`, `box = (1,1,1)`, `center = (0,0.5,0)`, `max_speed = 11` (the room rejects faster moves), `position = start.to_server_axes()`. The callback stores `mine_object_` when `ok`, else shows the error. Edge: until the callback fires, `mine_object_` is 0 and `Update` does not move the cube.
+Makes my cube. Picks a random start in -8..8 on x and z, creates a Unity cube primitive 0.5 m above the floor, and calls `room_.sync_spawn` with `SyncOptions`: `prefab = kCube`, `shape = SyncShape.Box`, `box = (1,1,1)`, `center = (0,0.5,0)`, `max_speed = 11` (a room on a server up to Ansekai 1.18 rejects faster moves, on newer ones the template says it), `position = start.to_server_axes()`. The callback stores `mine_object_` when `ok`, else shows the error. Edge: until the callback fires, `mine_object_` is 0 and `Update` does not move the cube.
 
 #### `void spawned(JsonValue data)`
 Called when the room says an object exists. If its `authority` is `"server"`: if its `key` is `"ball"`, store `ball_object_`, create the ball sphere once, scale it to the diameter and tint it orange. Other server objects are ignored. Otherwise it is a cube of a player: if already known, return; else create a cube primitive and remember its `owner`. Note it also receives my own cube? (unclear: the SyncTests show the spawner does not hear its own `SyncSpawned`, so only other players' cubes arrive here.)
@@ -207,6 +207,12 @@ Builds an object with `make_object().set(...)` chain: a quote in an email, a bac
 #### `refuses_text_that_isnt_json` (Theory, 10 cases)
 Empty, `{`, `{"a":}`, `{"a" 1}`, `[1,2`, `"open`, `tru`, `1 2` (two values), `"\x"` (bad escape), `"\u12"` (short unicode). `parse` throws `FormatException`; `try_parse` returns null.
 
+#### `refuses_text_that_nests_too_deep`
+260 levels of arrays or objects are read, 1000 and two million are refused; a thousand arrays next to each other are no depth.
+
+#### `a_number_json_has_no_text_for_is_written_as_null`
+`NaN` and infinity are written as `null`.
+
 #### `wrong_kinds_give_the_fallback`
 `as_long(7)` on a string gives 7; a path through a string gives null; `JsonValue.of(1).set("a",1)` throws `InvalidOperationException` (you cannot set a field on a number).
 
@@ -228,6 +234,9 @@ The third number goes 3 to -3. With the angle mask `1u << 2` (bit for index 2), 
 
 #### `old_snapshots_go_and_the_two_newest_stay`
 `new Timeline(1, 1.0)` keeps 1 second. After pushing 100, 101, 103, sampling at 100 gives 2 (the 100 snapshot was dropped, the two newest stay). `clear()` empties it; sample returns false.
+
+#### `a_time_that_is_no_number_has_no_place_in_the_line`
+A snapshot at `NaN` or infinity is dropped, sampling at `NaN` gives the last one.
 
 #### `refuses_the_wrong_number_of_numbers`
 `push` with the wrong count and `sample` with a wrong-size output throw `ArgumentException`; `new Timeline(0)` throws `ArgumentOutOfRangeException`.
@@ -320,6 +329,14 @@ Uses a temp JSON file as `storage_path`. A second client on the same file has `a
 
 #### `a_call_with_nobody_signed_in_is_told_so`
 `auth.me` with no session is answered by the SDK itself (no server call): `ok` true and `player` null.
+
+### `Tests~/Core.Tests/SessionTests.cs` — where a session stays
+
+`SessionFile` in a temp folder: another server or game has another file and the name never changes, the `ansekai.json` of an earlier version is taken by the first client only, `forget` leaves nothing. Two tests sign a guest in against a `FakeServer`: `a_native_client_writes_no_session_in_memory_only` (needs the library) and `a_webgl_build_keeps_the_session_in_the_page_unless_it_is_memory_only` (needs node).
+
+### `Tests~/Core.Tests/FakeServer.cs` — a server of a test
+
+`FakeServer(answer)` listens on a free port of 127.0.0.1 with `HttpListener`. `answer(path)` gives the JSON of a path, null is a 404; `asked` has the paths in order.
 
 ### `Tests~/Core.Tests/ModuleTests.cs` — Content, Data, Cache, Plugins, Realtime
 
@@ -448,7 +465,7 @@ A WebGL build names itself `unity-webgl` in every HTTP call, and a game owner ha
 | `CubeParty.kArena` | 19.4 | clamp of cube position on x and z |
 | `CubeParty.kBallRadius` | 0.6 | ball radius, m |
 | `CubeParty.kCube` | `res://cube.tscn` | prefab name shared with the Godot demo |
-| cube `max_speed` | 11 | speed the room allows the cube |
+| cube `max_speed` | 11 | speed a room on a server up to Ansekai 1.18 allows the cube |
 | cube template | `cubes`, tick 16 | room template and rate of the sample |
 | gems | 6, spawn in -17..17 | made in `ansekai.start` |
 | pick distance | 1.1 on x and z, y < 1.6 | when a cube takes a gem |

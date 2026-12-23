@@ -181,7 +181,7 @@ int hp = (int)hero["hp"].as_long();
 
 == Accounts and guests
 
-`client.auth` signs players in. The session is stored on the device, so a player stays signed in between runs.
+`client.auth` signs players in. The session is stored on the device, so a player stays signed in between runs. Turn off *Keep Session* on the AnsekaiBehaviour, or set `memory_only`, to keep it in memory only.
 
 ```csharp
 var guest = await client.auth.guest_async();                          // play without an account
@@ -282,7 +282,7 @@ A browser cannot load a native library, so a WebGL build uses the Ansekai Web SD
 
 - `upload_file` and `download_file` have no disk and end with `unsupported_on_webgl`. Upload and download bytes instead.
 - Rooms use a WebSocket, or WebTransport where the browser supports it, never TCP or UDP.
-- The session is stored in the `localStorage` of the page.
+- The session is stored in the `localStorage` of the page, or in memory with *Keep Session* off.
 - Turn on *Unity WebGL* on the SDK page of the game, a WebGL build is refused while it is off.
 
 = Sample: Cube Party
@@ -311,7 +311,7 @@ All types are in the `ansekai` namespace.
 == AnsekaiClient
 
 #api((
-  ([`AnsekaiClient(options)`], [Creates a client from `AnsekaiOptions` (`url`, `game_key`, `storage_path`, `timeout_ms`, `threads`).]),
+  ([`AnsekaiClient(options)`], [Creates a client from `AnsekaiOptions` (`url`, `game_key`, `storage_path`, `memory_only`, `timeout_ms`, `threads`).]),
   ([`auth`, `data`, `realtime`, `cache`, `plugins`, `storage`, `rooms`], [The modules.]),
   ([`poll()`], [Runs the callbacks of finished calls. AnsekaiBehaviour calls it every frame.]),
   ([`call(method, json, done)`], [Calls any module method by name, for example `"data.set"`.]),

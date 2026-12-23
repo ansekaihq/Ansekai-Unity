@@ -7,9 +7,11 @@ namespace ansekai
     // AnsekaiBehaviour hands it every room its client joins, before the first event, so no object of a player already there is missed
     internal sealed class SyncRoom
     {
+        const int kMaxMissing = 16; // Names a room warns about, other players choose them and can make up any number
+
         static readonly List<SyncRoom> rooms_ = new List<SyncRoom>();
 
-        // A null value is an object whose prefab wasn't found, it is drawn by nothing
+        // A null value is an object this client has nothing to draw for
         readonly Dictionary<uint, AnsekaiSync> objects_ = new Dictionary<uint, AnsekaiSync>();
         readonly HashSet<string> missing_ = new HashSet<string>();
 
@@ -115,7 +117,16 @@ namespace ansekai
             }
         }
 
-        // An object of another player: the prefab of the same name, from Synced Prefabs of AnsekaiBehaviour or a Resources folder
+        // Once for each name, and for the first ones of a room
+        void warn(string name, string message)
+        {
+            if (missing_.Count < kMaxMissing && missing_.Add(name))
+            {
+                Debug.LogWarning("Ansekai: " + message);
+            }
+        }
+
+        // An object of another player: the prefab of the same name in Synced Prefabs of AnsekaiBehaviour, one without AnsekaiSync is not made
         void make(uint sync_object, JsonValue data)
         {
             if (objects_.ContainsKey(sync_object))
@@ -128,9 +139,9 @@ namespace ansekai
             {
                 var placed = AnsekaiSync.placed(data["key"].as_string());
 
-                if (placed == null && missing_.Add("key " + data["key"].as_string()))
+                if (placed == null)
                 {
-                    Debug.LogWarning("Ansekai: the world of the room has an object of key \"" + data["key"].as_string() + "\" this scene has no AnsekaiSync of, export the scene again");
+                    warn("key " + data["key"].as_string(), "the world of the room has an object of key \"" + data["key"].as_string() + "\" this scene has no AnsekaiSync of, export the scene again");
                 }
 
                 placed?.bind_world(this, sync_object);
@@ -141,25 +152,17 @@ namespace ansekai
             string name = data["prefab"].as_string("");
             var prefab = AnsekaiBehaviour.find_prefab(name);
 
-            if (prefab == null)
+            if (prefab == null || prefab.GetComponent<AnsekaiSync>() == null)
             {
-                if (missing_.Add(name))
-                {
-                    Debug.LogWarning("Ansekai: another player made a synced \"" + name + "\", put a prefab of that name in Synced Prefabs of AnsekaiBehaviour or in a Resources folder to see it");
-                }
-
+                warn(name, prefab == null
+                    ? "another player made a synced \"" + name + "\" and Synced Prefabs has none of that name. To see it, select the object with AnsekaiBehaviour and add the prefab to Synced Prefabs, one in a Resources folder too"
+                    : "another player made a synced \"" + name + "\" and the prefab of that name in Synced Prefabs has no AnsekaiSync. To see it, add the component to the root of the prefab");
                 objects_[sync_object] = null;
                 return;
             }
 
             var pose = SyncPose.from_json(data);
-            var made = Object.Instantiate(prefab, pose.position.from_server_axes(), pose.rotation.from_server_axes());
-            var copy = made.GetComponent<AnsekaiSync>();
-
-            if (copy == null)
-            {
-                copy = made.AddComponent<AnsekaiSync>();
-            }
+            var copy = Object.Instantiate(prefab, pose.position.from_server_axes(), pose.rotation.from_server_axes()).GetComponent<AnsekaiSync>();
 
             copy.become_copy(this, sync_object, data["owner"].as_string(), data["data"]);
             objects_[sync_object] = copy;

@@ -14,7 +14,7 @@ Bu depo Ansekai'nin Unity paketi: native kitaplık üzerinde C# çekirdek, Web S
 
 ```sh
 cmake -S ../native -B ../native/build -DCMAKE_BUILD_TYPE=Release && cmake --build ../native/build
-(cd WebGL~ && npm ci && npm run build)        # rebuilds Runtime/Plugins/WebGL/ansekai.jslib
+(cd WebGL~ && npm ci --ignore-scripts && npm run build)   # rebuilds Runtime/Plugins/WebGL/ansekai.jslib
 python3 tools~/make-meta.py                   # after adding any file: Unity needs a .meta next to it
 ```
 
@@ -26,7 +26,7 @@ dotnet build Tests~/Core.WebGL
 dotnet build Tests~/Sample.Check
 (cd WebGL~ && npm test)
 ```
-The tests that need a server read `ANSEKAI_URL` and `ANSEKAI_KEY`; the end to end tests of the main Ansekai repo run them. CI (`.github/workflows/ci.yml`) fails when `ansekai.jslib` is not the one the source makes.
+The tests that need a server read `ANSEKAI_URL` and `ANSEKAI_KEY`; the end to end tests of the main Ansekai repo run them. CI (`.github/workflows/ci.yml`) fails when `ansekai.jslib` is not the one the source makes. Bir sürüm, `tools~/native.json`'daki Ansekai-Native sürümünü alır: yenisi çıkınca bakımcı `python3 tools~/pin-native.py <tag>` çalıştırır ve paketi onunla dener.
 
 ## Kod stili
 

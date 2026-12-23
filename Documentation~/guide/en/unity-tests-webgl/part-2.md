@@ -118,6 +118,9 @@ Adds a still box, a dynamic sphere with `Moving { key = "ball", mass = 2 }`, and
 #### `a_convex_has_at_most_256_points`
 `convex` with 257 points throws `ArgumentException`. The limit is 256.
 
+#### `a_world_only_goes_to_an_address_that_counts`, `a_world_whose_server_names_another_kind_of_address_stays_here`
+`WorldUpload.server_of` with good and bad addresses, and an upload to a `FakeServer` that names an `ftp` home: `invalid_url`, only the ticket was asked.
+
 #### `a_deploy_key_that_writes_exports_a_world_and_a_new_export_is_its_next_version` (SkippableFact, async)
 A live test. It reads env `ANSEKAI_URL`, `ANSEKAI_GAME_ID`, `ANSEKAI_DEPLOY_KEY` and is skipped (`Skip.If`) if one is empty. It builds a world with floor box, capsule, sphere, convex ramp (6 points), heightfield and a moving ball, uploads with `WorldUpload.send(url, game, key, "Unity Arena", bytes)`. Expects: `version 1`, `world.bodies 5`, engine `unity`, `world.locked` true. It adds a crate and uploads again: `version 2` and the same `world.id`. Then a world with a NaN-radius sphere is refused with `WorldUploadException` whose `error` is `invalid_world`. Last, a wrong key `ansekai_dk_wrong` gives status `401`. Side effects: it really writes a world to the server named by the env vars (it is the "next version" of an existing world with that name).
 
@@ -146,9 +149,6 @@ CI (`.github/workflows/ci.yml`) runs `dotnet build Tests~/Sample.Check` (also wi
 
 #### `class Object`
 `name`, static `Destroy`, `DontDestroyOnLoad`, `Instantiate<T>(original, position, rotation)` (returns the original), and `==`, `!=`, `Equals`, `GetHashCode`. Note `==` always returns `true` and `!=` `false` (the stub does not model Unity's "destroyed object equals null").
-
-#### `static class Resources`
-`Load<T>(path)` returns null.
 
 #### `static class Debug`
 `LogError`, `LogWarning`, `LogException`: no-ops.
@@ -199,7 +199,7 @@ The full list of Unity's language names, from `Afrikaans` to `Unknown`, so langu
 `KeyControl` (`isPressed`), `Keyboard` (static `current`, eight key fields: W, A, S, D and four arrows).
 
 #### `namespace UnityEditor`
-`PlayerSettings.Android.forceInternetPermission`; `SerializedProperty.stringValue`; `SerializedObject` (constructor, `FindProperty`, `ApplyModifiedProperties`); `MenuItem` attribute; `enum MessageType { None, Info }`; `EditorWindow : ScriptableObject` (`GetWindow<T>(bool, string)`, `Show`, `Repaint`); `EditorPrefs.GetString/SetString`; `EditorGUILayout` (`HelpBox`, `TextField`, `PasswordField`); `EditorGUI.DisabledScope` (an `IDisposable`).
+`PlayerSettings.Android.forceInternetPermission`; `SerializedProperty.stringValue`; `SerializedObject` (constructor, `FindProperty`, `ApplyModifiedProperties`); `MenuItem` attribute; `enum MessageType { None, Info }`; `EditorWindow : ScriptableObject` (`GetWindow<T>(bool, string)`, `Show`, `Repaint`); `EditorPrefs.GetString/SetString/DeleteKey`; `SessionState.GetString/SetString`; `EditorGUILayout` (`HelpBox`, `TextField`, `PasswordField`); `EditorGUI.DisabledScope` (an `IDisposable`).
 
 #### `namespace UnityEditor.Build` and `UnityEditor.Build.Reporting`
 `BuildReport`, `IOrderedCallback` (`callbackOrder`), `IPreprocessBuildWithReport` (`OnPreprocessBuild(BuildReport)`). Used by the build step that adds the Android internet permission (unclear: exact class that uses it is not shown in this chunk).
@@ -269,8 +269,8 @@ Registers `client.auth.onChange`. The Web SDK says who is signed in, not why it 
 #### The `commands` table
 Each command takes one object. Called through `command(name, args)`.
 
-##### `start({url, gameKey, timeoutMs})`
-Creates the `Ansekai` client. Wraps `fetch` so every request carries the header `X-Ansekai-SDK: unity-webgl/<version>` (version `dev` if no `options.version`). This lets the game owner turn off WebGL builds apart from the Web SDK and other Unity platforms. Passes `options.storage` and `options.fetch` if given. Sets `known = undefined`, starts `watch_session`. Returns `{version}`. Must be called before every other command that uses `client`; calling another command first throws a JS TypeError (the host turns it into an `error` line). Calling `start` twice makes a second client without closing the first (unclear: no cleanup is done in this function).
+##### `start({url, gameKey, timeoutMs, memoryOnly})`
+Creates the `Ansekai` client. Wraps `fetch` so every request carries the header `X-Ansekai-SDK: unity-webgl/<version>` (version `dev` if no `options.version`). This lets the game owner turn off WebGL builds apart from the Web SDK and other Unity platforms. Passes `options.storage` and `options.fetch` if given; with `memoryOnly` the client gets `memoryStorage()` instead and the session an earlier run left in the page is removed. Sets `known = undefined`, starts `watch_session`. Returns `{version}`. Must be called before every other command that uses `client`; calling another command first throws a JS TypeError (the host turns it into an `error` line). Calling `start` twice makes a second client without closing the first (unclear: no cleanup is done in this function).
 
 ##### `call({token, method, params})`
 Runs any method by name through `run`. Special cases: `auth.register`, `auth.login`, `auth.guest`, `auth.google` (with `idToken`), `auth.upgrade` (Google if `idToken` is given, else email and password), `auth.logout`, `auth.me`; room routes `rooms.create` (template, optional region and data), `rooms.list` (optional template and region), `rooms.current`, `rooms.regions`. All others go to `client.auth.call(method, toWire(input), false)`; the `false` means the server decides whether a player is needed (like the native SDK).
@@ -372,13 +372,16 @@ Creates the bridge with `version: "test"`. Reads lines from stdin. Each line is 
 Run with `npm test` in `WebGL~` (`node --test test/*.test.mjs`). It reads `Runtime/Plugins/WebGL/ansekai.jslib` (made by `build.mjs`) and runs it inside `node:vm`.
 
 #### `load()`
-Builds the fake: a 1 MB `HEAPU8`, `_malloc` (bump allocator that never frees), `_free` (records pointers in `freed`), `lengthBytesUTF8`, `stringToUTF8`, `UTF8ToString`, `mergeInto` (captures the library), `autoAddDeps`, `LibraryManager`, plus browser globals the Web SDK needs. It runs the jslib and exposes `$AnsekaiBundle` and `$AnsekaiHost` as globals (Emscripten does so for `$` names). Returns `{library, heap, freed, text, read}` where `text` writes a string into the heap and returns its pointer.
+Builds the fake: a 1 MB `HEAPU8`, `_malloc` (bump allocator that never frees), `_free` (records pointers in `freed`), `lengthBytesUTF8`, `stringToUTF8`, `UTF8ToString`, `mergeInto` (captures the library), `autoAddDeps`, `LibraryManager`, plus browser globals the Web SDK needs. It runs the jslib and exposes `$AnsekaiBundle` and `$AnsekaiHost` as globals (Emscripten does so for `$` names). `load({full})` makes `_malloc` give 0 while `full()` is true, like a heap without room. Returns `{library, heap, freed, text, read}` where `text` writes a string into the heap and returns its pointer.
 
 #### Test "the file is the one build.mjs makes, with the Web SDK inside"
 The jslib mentions `ansekai_web_command` and `ansekai_web_take_size`, the placeholder `//__BUNDLE__` is gone, and the file is longer than 20000 characters.
 
 #### Test "a command goes in as JSON and comes back as JSON in the heap"
 `start` returns a version string like `1.2.3`; `poll` with nothing returns pointer `0`; a `call` of `data.get` to `http://127.0.0.1:1` ends by itself with a `result` event whose `token` is 7 and `error` `network_error`.
+
+#### Test "an error of a command shows in the console and never reaches C#, a full heap gives no answer and stays as it is"
+An unknown command and broken JSON return 0 and write to `console.error`; with a full heap `protocol` returns 0 and no byte of the heap changes.
 
 #### Test "text with letters outside ASCII crosses the heap whole"
 A game key `çğış` goes through and `protocol` still returns a string.

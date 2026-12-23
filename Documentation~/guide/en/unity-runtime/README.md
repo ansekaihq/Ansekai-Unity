@@ -49,6 +49,7 @@ Some project words you will meet:
 | `Runtime/Core/AnsekaiLog.cs` | One hook where SDK errors go (on_error) | [part 1](part-1.md#runtimecoreansekailogcs--where-sdk-errors-go) |
 | `Runtime/Core/AnsekaiOptions.cs` | Start settings of a client (url, game key, timeouts, threads, TLS, storage path) | [part 1](part-1.md#runtimecoreansekaioptionscs--what-a-client-starts-with) |
 | `Runtime/Core/AnsekaiResult.cs` | How a raw call ended: status, error, body, protocol, bytes | [part 1](part-1.md#runtimecoreansekairesultcs--how-a-raw-call-ended) |
+| `Runtime/Core/SessionFile.cs` | The file a session stays in, one for each server and game | [part 1](part-1.md#runtimecoresessionfilecs--the-file-a-session-stays-in) |
 | `Runtime/Core/ErrorCodes.cs` | Error code strings | [part 1](part-1.md#runtimecoreerrorcodescs--error-code-strings) |
 | `Runtime/Core/JsonValue.cs` | Small JSON tree, reader and writer | [part 1](part-1.md#runtimecorejsonvaluecs--a-small-json-library) |
 | `Runtime/Core/Auth.cs` | Accounts, guests, Google, session events, the signed-in player | [part 1](part-1.md#runtimecoreauthcs--accounts-and-guests) |

@@ -21,6 +21,9 @@ namespace ansekai
         public const string kUnknownMethod = "unknown_method";
         public const string kAborted = "aborted";
 
+        // The answer doesn't fit in the memory of the device, download_file writes a big file to the disk
+        public const string kOutOfMemory = "out_of_memory";
+
         // The call never started, like one whose parameters aren't a JSON object
         public const string kCannotStart = "cannot_start";
     }

@@ -47,7 +47,7 @@ namespace ansekai
             native.insecure_tls = options.insecure_tls ? 1 : 0;
             native.url = Utf8.alloc(options.url);
             native.game_key = Utf8.alloc(options.game_key);
-            native.storage_path = Utf8.alloc(options.storage_path);
+            native.storage_path = Utf8.alloc(options.memory_only ? null : options.storage_path);
             native.ca_pem = Utf8.alloc(options.ca_pem);
             native.sdk = Utf8.alloc(sdk);
 
@@ -631,11 +631,9 @@ namespace ansekai
                 }
             }
 
-            string json = Utf8.read(room);
-
             try
             {
-                listener(json);
+                listener(Utf8.read(room));
             }
             catch (Exception error)
             {
@@ -712,18 +710,30 @@ namespace ansekai
             }
 
             var native = Marshal.PtrToStructure<Native.Result>(result);
-            int size = (int)(ulong)native.body_size;
-            byte[] bytes = null;
+            AnsekaiResult answer;
 
             // Every string and every byte is valid until this callback returns, so they are copied here
-            if (pending.bytes && native.body != IntPtr.Zero)
+            try
             {
-                bytes = new byte[size];
-                Marshal.Copy(native.body, bytes, 0, size);
+                int size = checked((int)(ulong)native.body_size);
+                byte[] bytes = null;
+
+                if (pending.bytes && native.body != IntPtr.Zero)
+                {
+                    bytes = new byte[size];
+                    Marshal.Copy(native.body, bytes, 0, size);
+                }
+
+                answer = new AnsekaiResult(native.request, native.status, Utf8.read(native.error), native.retry_after,
+                                           pending.bytes ? "null" : Utf8.read(native.body, size) ?? "null", Utf8.read(native.protocol) ?? "", bytes);
+            }
+            catch (Exception error) when (error is OverflowException || error is OutOfMemoryException)
+            {
+                // An array of C# holds 2 GB and a device may have no room for less, a file this big goes to the disk
+                answer = new AnsekaiResult(native.request, 0, ErrorCodes.kOutOfMemory, 0, "null", "");
             }
 
-            run(pending.done, new AnsekaiResult(native.request, native.status, Utf8.read(native.error), native.retry_after,
-                                                pending.bytes ? "null" : Utf8.read(native.body, size) ?? "null", Utf8.read(native.protocol) ?? "", bytes));
+            run(pending.done, answer);
         }
     }
 }

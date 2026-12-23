@@ -119,7 +119,7 @@ Bu modülde kendiliğinden toparlanacak bir şey yoktur: başarısız koşu yeni
 ## 6. Güvenlik sınırları
 
 - **Neye güvenir**: ortam değişkenlerinin gösterdiği test sunucusuna, node dosyasına (`ANSEKAI_NODE` ya da `PATH` içindeki ilk `node`) ve `WebGL~/node_modules` klasörüne. Test sunucusunun kendi sertifikası vardır; bu yüzden async testler `insecure_tls = true` ayarlar. `RoomTests` ise sunucu PEM'ini `ANSEKAI_TLS_CA` içinden `ca_pem` alanına yükler. İkisi de yalnız test içindir.
-- **Neyi denetler**: JSON parametrelerinin doğru kaçışlandığını (`escapes_what_a_game_puts_in_a_call`), bozuk JSON'un reddedildiğini (`refuses_text_that_isnt_json`), odanın hızlı hamleleri ve duvardan geçişi reddettiğini (`SyncTests`, `max_speed`), kapatılmış SDK'nın reddedildiğini (`kSdkOff`, başlık `X-Ansekai-SDK: unity-webgl/<version>`, WebGL için ayrı anahtar), NaN içeren world'ün reddedildiğini (`invalid_world`), yanlış deploy anahtarının 401 aldığını, convex şeklin en çok 256 nokta taşıdığını.
+- **Neyi denetler**: JSON parametrelerinin doğru kaçışlandığını (`escapes_what_a_game_puts_in_a_call`), bozuk JSON'un reddedildiğini (`refuses_text_that_isnt_json`, `refuses_text_that_nests_too_deep`), her sunucu ve oyunun kendi oturum dosyası olduğunu ve yalnızca bellekte tutmanın dosya yazmadığını (`SessionTests`), bir dünyanın yalnızca sayılan bir adrese gittiğini (`WorldTests`), odanın hızlı hamleleri ve duvardan geçişi reddettiğini (`SyncTests`, `max_speed`), kapatılmış SDK'nın reddedildiğini (`kSdkOff`, başlık `X-Ansekai-SDK: unity-webgl/<version>`, WebGL için ayrı anahtar), NaN içeren world'ün reddedildiğini (`invalid_world`), yanlış deploy anahtarının 401 aldığını, convex şeklin en çok 256 nokta taşıdığını.
 - **Gizliler**: oyun anahtarı, deploy anahtarı ve `ANSEKAI_GAME_ID` yalnız ortam değişkenlerinden gelir; bu modüldeki hiçbir dosyada durmaz. `Samples~/CubeParty` anahtar alanı varsayılan olarak boştur.
 - **Köprü girdisi**: C# tarafına güvenilir; bu yüzden `command`, "bilinmeyen komut hata atar" dışında doğrulama yapmaz. Host stdin'i yalnız üst sürecinden okur.
 - **Yan etki uyarısı**: world yükleme testi gerçek bir sunucuda gerçek bir yeni world sürümü yazar.
@@ -128,7 +128,7 @@ Bu modülde kendiliğinden toparlanacak bir şey yoktur: başarısız koşu yeni
 
 - Köprüdeki indirme 1 MiB'lik parçalarla ilerler (`kChunk`); ilerleme adımı da budur. Web SDK ile yükleme tek istektir; bu yüzden ilerleme yalnız sonda değişir.
 - Depolama testleri 3 MB (dosya), 12 MB (köprü) ve 40 MB (kuyruk, devam) veri taşır; yavaş ağlarda 60 sn sınırına takılabilir.
-- Örnek: küp `max_speed` 11, saniyede 16 tick, 6 mücevher, toplama mesafesi 1.1 m, her karede `sync_move`.
+- Örnek: küp `max_speed` 11 (Ansekai 1.18'e kadarki sunucular için), saniyede 16 tick, 6 mücevher, toplama mesafesi 1.1 m, her karede `sync_move`.
 - Testlerde Core timeline'ı ayarlandığı yerde yaklaşık 1 saniyelik anlık görüntü tutar (`new Timeline(1, 1.0)`).
 - `jslib.test.mjs` 1 MB'lik sahte heap kullanır ve jslib'in 20000 karakterden uzun olması beklenir.
 - stdin/stdout üzerindeki her köprü çağrısı bir süreç gidiş-dönüşü kadar tutar; test için yeterli, hız için tasarlanmadı.
@@ -147,7 +147,7 @@ Bu modülde kendiliğinden toparlanacak bir şey yoktur: başarısız koşu yeni
 | `WorldTests.cs` | dört test hiçbir şey istemez; canlı test `ANSEKAI_URL`, `ANSEKAI_GAME_ID`, `ANSEKAI_DEPLOY_KEY` ister |
 | `WebGL~/test/jslib.test.mjs` | üretilmiş bir `ansekai.jslib` |
 
-Komutlar (CI iş akışı dosyalarından): `dotnet test Tests~/Core.Tests`; `WebGL~` içinde `npm ci` ve `npm test`; `dotnet build Tests~/Core.WebGL`; `dotnet build Tests~/Sample.Check` ve bir de `-p:Input=new` ile. Release iş akışı `dotnet test Tests~/Core.Tests` çalıştırır ve `Tests~`, `WebGL~` klasörlerini paket tar dosyasının dışında bırakır.
+Komutlar (CI iş akışı dosyalarından): `dotnet test Tests~/Core.Tests`; `WebGL~` içinde `npm ci --ignore-scripts` ve `npm test`; `dotnet build Tests~/Core.WebGL`; `dotnet build Tests~/Sample.Check` ve bir de `-p:Input=new` ile. Release iş akışı paketi yapar, native kütüphanelerini `tools~/native.json` ile denetler, `dotnet test Tests~/Core.Tests` çalıştırır ve `Tests~`, `WebGL~` klasörlerini paket tar dosyasının dışında bırakır; o dosyayı ayrı bir iş yayımlar.
 
 ## 9. Nasıl eklenir / değiştirilir
 

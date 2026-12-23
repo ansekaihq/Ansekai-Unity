@@ -9,8 +9,12 @@ namespace ansekai
         // From the SDK page of the panel
         public string game_key;
 
-        // A file where the session and the home of the game stay, null keeps them in memory
+        // A file where the session and the home of the game stay, null keeps them in memory; a WebGL build has the storage of the page instead
         public string storage_path;
+
+        // Keeps the token of the player in memory only, on every platform, and with it the home and the content of the game: every start signs in again
+        // A session an earlier run left in the storage of the page is removed, a file of storage_path stays as it is
+        public bool memory_only;
 
         // For one call
         public int timeout_ms = 10000;

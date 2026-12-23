@@ -31,6 +31,11 @@ namespace ansekai.editor
         {
             url = url.TrimEnd('/');
 
+            if (server_of(url, url) == null)
+            {
+                throw new WorldUploadException(0, "invalid_url", "the address of the server starts with https:// or http://");
+            }
+
             var asking = new HttpRequestMessage(HttpMethod.Post, url + "/api/worlds/ticket")
             {
                 Content = new StringContent(JsonValue.make_object().set("gameId", game_id).to_json(), Encoding.UTF8, "application/json"),
@@ -39,8 +44,15 @@ namespace ansekai.editor
             asking.Headers.Authorization = new AuthenticationHeaderValue("Bearer", deploy_key);
 
             var ticket = await answer(asking, cancel);
-            string home = ticket["url"].as_string("");
-            var sending = new HttpRequestMessage(HttpMethod.Post, (home.Length > 0 ? home.TrimEnd('/') : url) + "/api/worlds/upload?name=" + Uri.EscapeDataString(name) + "&engine=unity")
+            string named = ticket["url"].as_string("");
+            string home = named.Length > 0 ? server_of(url, named) : url;
+
+            if (home == null)
+            {
+                throw new WorldUploadException(0, "invalid_url", "the server named an address the world isn't sent to: " + named);
+            }
+
+            var sending = new HttpRequestMessage(HttpMethod.Post, home + "/api/worlds/upload?name=" + Uri.EscapeDataString(name) + "&engine=unity")
             {
                 Content = new ByteArrayContent(file),
             };
@@ -49,6 +61,25 @@ namespace ansekai.editor
             sending.Headers.Add("X-Ansekai-Ticket", ticket["ticket"].as_string(""));
 
             return await answer(sending, cancel);
+        }
+
+        // An address the server names, null for one that doesn't count: only http and https without a user in it, and a world that goes to an https address
+        // never leaves over plain http
+        internal static string server_of(string url, string named)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var given) || !Uri.TryCreate(named, UriKind.Absolute, out var address))
+            {
+                return null;
+            }
+
+            bool secure = address.Scheme == Uri.UriSchemeHttps;
+
+            if (address.UserInfo.Length > 0 || (!secure && (address.Scheme != Uri.UriSchemeHttp || given.Scheme == Uri.UriSchemeHttps)))
+            {
+                return null;
+            }
+
+            return address.GetLeftPart(UriPartial.Path).TrimEnd('/');
         }
 
         static async Task<JsonValue> answer(HttpRequestMessage request, CancellationToken cancel)

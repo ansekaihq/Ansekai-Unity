@@ -166,6 +166,7 @@ namespace ansekai.samples
         }
 
         // Our cube in the room: a box of a meter standing on the floor, 11 m a second with a jump of the Godot demo
+        // The room of a server up to Ansekai 1.18 checks it with that, on newer ones the synced objects of the template say it
         void spawn_cube()
         {
             var start = new Vector3(Random.Range(-8f, 8f), 0, Random.Range(-8f, 8f));

@@ -40,7 +40,7 @@ Export (one click):
 
 ```
  export()
-   save 4 values -> EditorPrefs (trimmed)
+   save url, game, name -> EditorPrefs, deploy key -> SessionState (trimmed)
    gather(skipped):  for each loaded scene -> each active Collider
         skip: disabled, trigger, CharacterController, WheelCollider, under AnsekaiIgnore
         AnsekaiSync in parents?
@@ -56,12 +56,13 @@ Export (one click):
 
 The file: JSON holds `bodies`, `source`, and `objects` (only if there is one); big arrays (vertices, indices, samples, convex points) live in the data block and the JSON stores `{offset,count}` relative to the start of the data block. Coordinates: z changes sign, rotation x and y change sign, triangles are wound the other way (`WorldFile.add`, `vectors`, `mesh`, `heightfield`).
 
-Upload: ticket request to main, read `ticket["url"]` (the home, or the first URL if empty), upload to home with the ticket. A same name is the next version; no world of that name makes a new locked world.
+Upload: ticket request to main, read `ticket["url"]` (the home, or the first URL if empty; only an `http` or `https` address, and `https` when the first URL is), upload to home with the ticket. A same name is the next version; no world of that name makes a new locked world.
 
 Release:
 
 ```
- assemble.py <folder> [--require-all] -> copy 5 libraries -> run make-meta.py
+ assemble.py <folder> [--require-all] [--check native.json] -> copy 5 libraries -> run make-meta.py
+ pin-native.py <tag> -> native.json: the release of Ansekai-Native and the SHA-256 of its libraries
  make-meta.py -> guid = md5(path) -> write only missing .meta (plugin importers per platform)
  make-asset-store.py <ref> <out> -> git archive | tar -x -> copy KEPT + .meta, Samples~ -> Samples,
                                     typst manual -> Documentation/Ansekai Manual.pdf, check every file has .meta
@@ -71,8 +72,9 @@ Release:
 
 | State | Where | Notes |
 |---|---|---|
-| Window fields `url_`, `game_id_`, `deploy_key_`, `name_`, `status_`, `sending_` | memory of the window object | lost when the window closes, except what is in EditorPrefs |
-| Saved fields | EditorPrefs, key `ansekai.export.` + hex hash of `Application.dataPath` + `.` + name | per machine, per project; includes the deploy key; not in the project, so not in git |
+| Window fields `url_`, `game_id_`, `deploy_key_`, `name_`, `status_`, `sending_` | memory of the window object | lost when the window closes, except what is in EditorPrefs and SessionState |
+| Saved fields | EditorPrefs, key `ansekai.export.` + hex hash of `Application.dataPath` + `.` + name | per machine, per project; not in the project, so not in git |
+| Deploy key | SessionState, the memory of the editor | until the editor closes; `ANSEKAI_DEPLOY_KEY` of the environment fills it in |
 | Scene keys `key_` of `AnsekaiSync` | the scene file (written by `unique_key`, scene marked dirty) | changes your scene during export |
 | Built world | `WorldFile` memory (`bodies_`, `objects_`, `MemoryStream data_`) | one `WorldFile` per export |
 | Worlds and versions | server database (outside this module) | |
@@ -96,7 +98,8 @@ No locks anywhere in this module. `SceneExport` runs on Unity's main thread; `ex
 
 - Trusts: the Unity scene (any collider data), the user's typed URL, game id and deploy key. The deploy key is sent only as `Authorization: Bearer` to the URL typed in the window (`/api/worlds/ticket`); the upload to the home carries the ticket header instead.
 - Checks: collider kinds and flags in `gather`; convex at most 256 points; mesh index count multiple of 3 and no negative index; heightfield array size; moving object needs a non-empty key; terrain cannot move. The real validation of the file is on the server (it answers `invalid_world`).
-- The deploy key is in EditorPrefs on the machine.
+- The deploy key is only in the memory of the editor.
+- The libraries of a release are the ones `tools~/native.json` names, byte for byte. The job of the workflow that may write runs nothing of the package.
 - The name goes into the query with `Uri.EscapeDataString`.
 
 ## 7. Performance limits

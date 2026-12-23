@@ -28,7 +28,7 @@ Unity scene
 ```
 
 1. Bir GameObject'e `AnsekaiBehaviour` eklersin ve url ile game key'i doldurursun. Awake, `AnsekaiLog.on_error`'ı `Debug.LogError`'a yönlendirir, kendini en yeni örnek olarak hatırlar ve (varsayılan olarak) `DontDestroyOnLoad` çağırır.
-2. Kodun `behaviour.client`'ı okuyunca client bir kez oluşturulur (`make_client`): oturum dosyası `Application.persistentDataPath/ansekai.json` yoluna gider; `rooms.on_join` olayı `SyncRoom.attach`'e bağlanır, böylece katılınan her odada senkronlu nesneler izlenir.
+2. Kodun `behaviour.client`'ı okuyunca client bir kez oluşturulur (`make_client`): oturum, `Application.persistentDataPath` altında bu sunucu ve oyunun kendi dosyasına gider (`SessionFile.path`), `keep_session_` kapalıysa bellekte kalır; `rooms.on_join` olayı `SyncRoom.attach`'e bağlanır, böylece katılınan her odada senkronlu nesneler izlenir.
 3. `client.data.set(...)` gibi bir çağrı bir JSON metni kurar, `IBackend.call`'ı çağırır ve bir istek kimliği (request id) döndürür. Hiçbir şey bloke olmaz. Native kütüphane kendi thread'lerinde çalışır.
 4. Her karede `Update`, `client.poll()` çağırır. Callback'ler yalnızca `poll` içinde, ana thread'de çalışır. Bu yüzden callback'lerin içinde sahnelere dokunabilirsin.
 5. Task ikizleri (`*_async`), aynı callback'li çağrıyı `poll` içinde tamamlanan bir `Task` içine sarar.
@@ -41,7 +41,7 @@ Unity scene
 `ansekai` ad alanında (namespace) bir `MonoBehaviour` (`[DisallowMultipleComponent]`, sealed). Tek bir nesneye koy. Client'ı oluşturur, her karede poll eder ve yok edilirken dispose eder. Ayrıca `AnsekaiSync`'in diğer oyuncular için nesne üretirken kullandığı prefab listesini tutar.
 
 #### `AnsekaiBehaviour` (sınıf) ve serileştirilmiş alanlar
-Inspector'da görünen alanlar: `url_` (sunucu adresi), `game_key_` (panelin SDK sayfasından), `keep_between_scenes_` (varsayılan true), `insecure_tls_` (sertifika kontrolünü atla, yalnızca localhost / 127.x için çalışır, bkz. `AnsekaiOptions.insecure_tls`), `synced_prefabs_` (isme göre prefab dizisi; ipucu metni: AnsekaiSync'in diğer oyuncuların senkronlu nesneleri için ürettiği şey).
+Inspector'da görünen alanlar: `url_` (sunucu adresi), `game_key_` (panelin SDK sayfasından), `keep_between_scenes_` (varsayılan true), `insecure_tls_` (sertifika kontrolünü atla, yalnızca localhost / 127.x için çalışır, bkz. `AnsekaiOptions.insecure_tls`), `keep_session_` (varsayılan true; kapalıysa token yalnızca bellekte kalır ve saklanmış oturum silinir), `synced_prefabs_` (isme göre prefab dizisi: AnsekaiSync'in diğer oyuncuların senkronlu nesneleri için ürettiği tek prefab'lar, her birinin kökünde `AnsekaiSync` olmalı).
 Özel statik/örnek alanlar: `current_` (en yeni örnek, statik), `client_`.
 
 #### `client` (property)
@@ -63,10 +63,10 @@ Client'ı dispose eder ve null yapar. Bu, backend'i kapatır; bekleyen callback'
 En yeni behaviour'un oturum açmış oyuncusunun kimliğini döndürür (`current_.client_.auth.player?.id`); behaviour yoksa, client yoksa ya da kimse oturum açmamışsa null döner. `SyncRoom` bir nesnenin sahibinin "ben" olup olmadığına karar vermek için çağırır.
 
 #### `find_prefab(string name)` (internal statik)
-Başka bir oyuncunun senkronlu nesnesi için prefab bulur: önce en yeni behaviour'un `synced_prefabs_` listesinde (`prefab.name` ile), yoksa `Resources.Load<GameObject>(name)` ile (boş isim için null). `SyncRoom`, bir spawn olayı geldiğinde çağırır.
+Başka bir oyuncunun senkronlu nesnesi için prefab bulur: en yeni behaviour'un `synced_prefabs_` listesinde `prefab.name`'i bu olan, yoksa null. İsim başka bir oyuncudan gelir, bu yüzden oyunun listesi dışında hiçbir şey üretilmez. `SyncRoom`, bir spawn olayı geldiğinde çağırır.
 
 #### `make_client()` (özel)
-`AnsekaiOptions`'ı (url, game key, depolama yolu, insecure_tls) ve yeni bir `AnsekaiClient` kurar, `made.rooms.on_join += SyncRoom.attach` aboneliğini yapar, client'ı döndürür. Zaman aşımları ve thread sayısı seçeneklerin varsayılanında kalır.
+`AnsekaiOptions`'ı (url, game key, `session_file()`'ın verdiği depolama yolu, `memory_only`, insecure_tls) ve yeni bir `AnsekaiClient` kurar, `made.rooms.on_join += SyncRoom.attach` aboneliğini yapar, client'ı döndürür. Zaman aşımları ve thread sayısı seçeneklerin varsayılanında kalır.
 
 ### `Runtime/AnsekaiIgnore.cs` — işaret bileşeni
 
@@ -81,7 +81,7 @@ Bir nesneye `AnsekaiSync` koy. İki yetki (authority) türü vardır: **Player**
 `Player` ve `Server`, yukarıda açıklandı.
 
 #### Alanlar
-Inspector: `authority_`, `key_` (editörün server nesnesine verdiği kimlik, her build'de aynı, client'ın nesneyi bulma yolu), `prefab_` (diğer client'ların ürettiği prefab'ın adı; boşsa nesnenin kendi adı), `max_speed_` (m/s, 0 = hız kontrolü yok), `step_` (varsayılan 0.3, bu yükseklikteki basamaklar duvar sayılmaz), `skin_` (varsayılan 0.08, bir duvara bu kadar yakın dokunmak çarpma sayılmaz), `delay_` (varsayılan 0.1 sn, oda kopyalarının ne kadar geriden çizildiği), `only_mine_` (kopyalarda kapatılan Behaviour'lar: girdi script'leri, kamera, audio listener).
+Inspector: `authority_`, `key_` (editörün server nesnesine verdiği kimlik, her build'de aynı, client'ın nesneyi bulma yolu), `prefab_` (diğer client'ların ürettiği prefab'ın adı; boşsa nesnenin kendi adı), `max_speed_` (m/s, 0 = hız kontrolü yok), `step_` (varsayılan 0.3) ve `skin_` (varsayılan 0.08); bunlar yalnızca Ansekai 1.18'e kadarki sunucularda sayılır, yenilerinde her prefab'ın nasıl kontrol edildiğini panelde odanın şablonu söyler, `delay_` (varsayılan 0.1 sn, oda kopyalarının ne kadar geriden çizildiği), `only_mine_` (kopyalarda kapatılan Behaviour'lar: girdi script'leri, kamera, audio listener).
 Özel durum: `room_` (`SyncRoom`), `object_` (odanın verdiği numara, öncesinde 0), `copy_` (başkasının nesnesinin kopyasında true), `spawning_` (bir spawn çağrısı yolda), `held_` (bu oyuncu şu an bir server nesnesini tutuyor), `was_kinematic_` (oda devralmadan önceki Rigidbody durumu), `retry_at_` (spawn'ı yeniden denemek için en erken zaman), `last_position_` (hız için).
 Statik: `placed_` sözlüğü, açık sahnelerdeki server nesneleri için key -> AnsekaiSync.
 
@@ -108,7 +108,7 @@ Ana döngü, bu karede her şey hareket ettikten sonra.
 `room.room.sync_spawn(options(), callback)` çağırır. Callback içinde: `spawning_`'i temizle; bileşen yok edilmişse ya da oda bu arada bitmişse, cevap ok ise ve oda bitmemişse, yeni nesneyi despawn et ve dön. Cevap başarısızsa bir uyarı logla (`sync_needs_binary` için "join the room with binary on" ekler) ve `retry_at_`'i 5 saniye sonrasına koy. Başarıda odayı, nesne numarasını, son konumu sakla ve `room.add(object_, this)` çağır.
 
 #### `options()`
-`SyncOptions` kurar: prefab (`prefab_` boşsa "(Clone)" olmadan kendi adı), data, max_speed, step, skin, sunucu eksenlerinde konum ve rotasyon. Şekil, bulunan ilk CharacterController, CapsuleCollider, SphereCollider, BoxCollider'dan alınır ve `lossyScale` ile ölçeklenir (genişlik = |x| ve |z|'nin büyüğü, boy = |y|). Merkez, nesnenin transform'uyla dönüştürülür ve sunucu eksenlerine çevrilir. Collider yoksa şekil ayarlanmaz.
+`SyncOptions` kurar: prefab (`prefab_` boşsa "(Clone)" olmadan kendi adı), data, max_speed, step, skin, sunucu eksenlerinde konum ve rotasyon. Şekil, bulunan ilk CharacterController, CapsuleCollider, SphereCollider, BoxCollider'dan alınır ve `lossyScale` ile ölçeklenir (genişlik = |x| ve |z|'nin büyüğü, boy = |y|). Merkez, nesnenin transform'uyla dönüştürülür ve sunucu eksenlerine çevrilir. Collider yoksa şekil ayarlanmaz. Ansekai 1.18'e kadarki sunucular bu şekille kontrol eder, yenilerinde odanın şablonu karar verir.
 
 #### `capsule(made, radius, height)` (statik)
 Capsule şeklini ayarlar; sunucu yalnızca düz kısmı ister, bu yüzden `height = max(height - 2*radius, 0)`.
@@ -210,12 +210,20 @@ Varsayılan olarak `Console.Error`'a yazar. `AnsekaiBehaviour` onu `Debug.LogErr
 ### `Runtime/Core/AnsekaiOptions.cs` — bir client'ın başlangıç ayarları
 
 #### `AnsekaiOptions` (sınıf) alanları
-Alanlar native SDK seçeneklerini yansıtır. `url` (sunucu adresi, örn. https://ansekai.dev), `game_key`, `storage_path` (oturum ve oyun evi için bir dosya; null = bellekte), `timeout_ms` (varsayılan 10000, çağrı başına), `threads` (varsayılan 3, aynı anda ağ bekleyen çağrılar), `ca_pem` (PEM biçiminde ek güvenilen kökler), `insecure_tls` (sertifika kontrolünü yalnızca localhost ve 127.x için atlar; diğer hostlar her zaman kontrol edilir).
+Alanlar native SDK seçeneklerini yansıtır. `url` (sunucu adresi, örn. https://ansekai.dev), `game_key`, `storage_path` (oturum ve oyun evi için bir dosya; null = bellekte; WebGL derlemesi onun yerine sayfanın deposunu kullanır), `memory_only` (varsayılan false; token her platformda bellekte kalır ve sayfada saklanmış oturum silinir), `timeout_ms` (varsayılan 10000, çağrı başına), `threads` (varsayılan 3, aynı anda ağ bekleyen çağrılar), `ca_pem` (PEM biçiminde ek güvenilen kökler), `insecure_tls` (sertifika kontrolünü yalnızca localhost ve 127.x için atlar; diğer hostlar her zaman kontrol edilir).
 
 ### `Runtime/Core/AnsekaiResult.cs` — ham bir çağrının nasıl bittiği
 
 #### `AnsekaiResult` (sınıf)
 Salt okunur alanlar: `request` (kimlik, hiç başlamadıysa 0), `status` (HTTP durumu, 0 = cevap yok), `error` (`not_signed_in`, `network_error`, `timeout` gibi kod; başarıda null), `retry_after` (saniye, `rate_limited` ile), `body` (JSON cevap, yoksa "null"), `protocol` (modülün istediği bağlantı, bu doğruysa boş), `body_bytes` (yalnızca belleğe indirme için). `ok` property'si = `error == null`. Yapıcı hepsini alır (body_bytes isteğe bağlı).
+
+### `Runtime/Core/SessionFile.cs` — oturumun durduğu dosya
+
+#### `path(folder, url, game_key)` (internal static)
+`<folder>/ansekai-<16 hex>.json`; 16 hex basamak, adresin ve anahtarın FNV-1a'sıdır, yani aynı ürünün başka sunucu ya da oyun kullanan iki derlemesi birbirinin oturumunu asla okumaz. Url'nin sonundaki eğik çizgi bir şey değiştirmez; başka bir url ya da anahtar başka bir dosyadır, bu yüzden onları değiştiren bir oyun `storage_path`'i kendisi vermezse oyuncularının oturumu kapanır. Önceki sürümler her oturumu `ansekai.json` içinde tutardı: kendi dosyası henüz yoksa o dosya buraya taşınır, böylece oyuncu güncellemeden sonra oturumda kalır ve onu yalnızca ilk başlayan client alır.
+
+#### `forget(folder, url, game_key)` (internal static)
+O dosyayı siler, `keep_session_`'ı kapatan bir oyun için.
 
 ### `Runtime/Core/ErrorCodes.cs` — hata kodu metinleri
 
@@ -275,7 +283,7 @@ Türe göre yazar. 1e15'in altındaki tam sayılar tam sayı olarak basılır; d
 `"`, `\`, satır sonu, CR, tab karakterlerini kaçırır (escape); 0x20 altındaki diğer karakterler `\uXXXX` olur.
 
 #### `Reader` (özel sınıf)
-Metotlar: `at_end`, `fail(why)` (FormatException'ı kurar), `skip_space`, `read_value` (ilk karaktere göre dağıtır), `expect(word)` (true/false/null), `read_object`, `read_array`, `read_text` (`\uXXXX` dahil kaçışları işler; bir surrogate çifti iki karakter olur, .NET string'leri için sorun değil), `read_number` (`+-0123456789.eE` karakterlerini alır, sonra invariant culture ile `double.TryParse`). Sınır durumlar: bir nesnedeki yinelenen key'ler listede tutulur (get ilkini döndürür); sayıların hepsi double olur, bu yüzden 2^53 üzerindeki 64 bitlik bir tam sayı hassasiyet kaybeder.
+Metotlar: `at_end`, `fail(why)` (FormatException'ı kurar), `skip_space`, `read_value` (ilk karaktere göre dağıtır), `expect(word)` (true/false/null), `nested(read)` (seviyeleri sayar: `kMaxDepth` 300'den derin metin reddedilir, sunucu 256 okur), `read_object`, `read_array`, `read_text` (`\uXXXX` dahil kaçışları işler; bir surrogate çifti iki karakter olur, .NET string'leri için sorun değil), `read_number` (`+-0123456789.eE` karakterlerini alır, sonra invariant culture ile `double.TryParse`). Sınır durumlar: bir nesnedeki yinelenen key'ler listede tutulur (get ilkini döndürür); sayıların hepsi double olur, bu yüzden 2^53 üzerindeki 64 bitlik bir tam sayı hassasiyet kaybeder.
 
 ### `Runtime/Core/Auth.cs` — hesaplar ve misafirler
 
@@ -422,12 +430,12 @@ iOS player'da `"__Internal"` (native SDK uygulamaya bağlanır), diğerlerinde `
 | `AnsekaiOptions.timeout_ms` | 10000 | Tek bir çağrının zaman aşımı |
 | `AnsekaiOptions.threads` | 3 | Aynı anda ağ bekleyen çağrılar |
 | `AnsekaiOptions.insecure_tls` | false | Yalnızca localhost / 127.x için kontrolleri atlar |
-| session file | `persistentDataPath/ansekai.json` | Unity bileşeninin oturumu tuttuğu yer |
+| session file | `persistentDataPath/ansekai-<16 hex>.json` | Unity bileşeninin oturumu tuttuğu yer |
 | `AnsekaiBehaviour.keep_between_scenes_` | true | DontDestroyOnLoad |
 | `AnsekaiSync.step_` | 0.3 | Duvar sayılmayan basamak yüksekliği |
 | `AnsekaiSync.skin_` | 0.08 | Çarpma sayılmayan duvar temas mesafesi |
 | `AnsekaiSync.delay_` | 0.1 s | Kopyaların çizim gecikmesi |
-| `AnsekaiSync.max_speed_` | 0 | Hız kontrolü yok |
+| `AnsekaiSync.max_speed_` | 0 | Hız kontrolü yok, yalnızca Ansekai 1.18'e kadarki sunucularda sayılır |
 | `AnsekaiSync` spawn retry | 5 s | Başarısız bir spawn sonrası bekleme |
 | `AnsekaiSync.data` | up to 1 KB | Kopyaların aldığı JSON |
 | `CacheOptions.ttl` | 0 = unset; max 30 days | Yaşam süresi, saniye |
@@ -449,6 +457,7 @@ iOS player'da `"__Internal"` (native SDK uygulamaya bağlanır), diğerlerinde `
 | `kTlsError` | tls_error | TLS başarısız |
 | `kUnknownMethod` | unknown_method | Metot adı bilinmiyor |
 | `kAborted` | aborted | İptal edildi |
+| `kOutOfMemory` | out_of_memory | Cevap cihazın belleğine sığmıyor; büyük bir dosyayı `download_file` diske yazar |
 | `kCannotStart` | cannot_start | Çağrı hiç başlamadı (örn. parametreler bir JSON nesnesi değil) |
 
 ## Isıran şeyler

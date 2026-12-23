@@ -34,7 +34,7 @@ namespace ansekai
 
             bridge_ = bridge;
 
-            var started = ask("start", JsonValue.make_object().set("url", options.url).set("gameKey", options.game_key).set("timeoutMs", options.timeout_ms));
+            var started = ask("start", JsonValue.make_object().set("url", options.url).set("gameKey", options.game_key).set("timeoutMs", options.timeout_ms).set("memoryOnly", options.memory_only));
 
             version_ = started["version"].as_string("web");
         }

@@ -132,7 +132,7 @@ export function createBridge(web, options = {}) {
   }
 
   const commands = {
-    start({ url, gameKey, timeoutMs }) {
+    start({ url, gameKey, timeoutMs, memoryOnly }) {
       // Every HTTP call names this SDK, so the owner of the game can turn WebGL builds off apart from the Web SDK and the other platforms of Unity
       const name = `unity-webgl/${options.version ?? "dev"}`;
       const send = options.fetch ?? globalThis.fetch.bind(globalThis);
@@ -144,7 +144,12 @@ export function createBridge(web, options = {}) {
         return send(input, { ...init, headers });
       };
 
-      client = new Ansekai({ url, gameKey, timeoutMs: timeoutMs || undefined, storage: options.storage, fetch: named });
+      // A game that keeps the session in memory only: the one an earlier run left in the page goes, under the name the Web SDK gives it
+      if (memoryOnly) {
+        void (options.storage ?? web.browserStorage()).remove(`ansekai.${gameKey}.session`);
+      }
+
+      client = new Ansekai({ url, gameKey, timeoutMs: timeoutMs || undefined, storage: memoryOnly ? web.memoryStorage() : options.storage, fetch: named });
       known = undefined;
       watch_session();
 

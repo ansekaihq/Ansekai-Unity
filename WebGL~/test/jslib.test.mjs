@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(join(here, "..", "..", "Runtime", "Plugins", "WebGL", "ansekai.jslib"), "utf8");
 
 // The parts of Emscripten that a jslib uses: a heap, malloc and free, and the strings that live in the heap
-function load() {
+function load(options = {}) {
   const heap = new Uint8Array(1 << 20);
   let top = 16;
   let library = null;
@@ -50,6 +50,10 @@ function load() {
       return decoder.decode(heap.subarray(pointer, end));
     },
     _malloc: (size) => {
+      if (options.full?.()) {
+        return 0;
+      }
+
       const pointer = top;
 
       top += (size + 7) & ~7;
@@ -113,6 +117,26 @@ test("a command goes in as JSON and comes back as JSON in the heap", async () =>
   assert.equal(events[0].t, "result");
   assert.equal(events[0].token, 7);
   assert.equal(events[0].error, "network_error");
+});
+
+test("an error of a command shows in the console and never reaches C#, a full heap gives no answer and stays as it is", (t) => {
+  let full = false;
+  const errors = t.mock.method(console, "error", () => {});
+  const { library, heap, text } = load({ full: () => full });
+
+  library.ansekai_web_command(text("start"), text(JSON.stringify({ url: "http://127.0.0.1:1", gameKey: "key" })));
+  assert.equal(library.ansekai_web_command(text("no such command"), text("{}")), 0);
+  assert.equal(library.ansekai_web_command(text("protocol"), text("{broken")), 0);
+  assert.equal(errors.mock.calls.length, 2);
+
+  const name = text("protocol");
+  const args = text(JSON.stringify({ module: "data" }));
+  const before = heap.slice();
+
+  full = true;
+  assert.equal(library.ansekai_web_command(name, args), 0);
+  assert.deepEqual(heap, before);
+  assert.equal(errors.mock.calls.length, 3);
 });
 
 test("text with letters outside ASCII crosses the heap whole", () => {

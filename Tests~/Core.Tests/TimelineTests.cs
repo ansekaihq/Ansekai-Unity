@@ -52,6 +52,24 @@ public class TimelineTests
     }
 
     [Fact]
+    public void a_time_that_is_no_number_has_no_place_in_the_line()
+    {
+        var line = new Timeline(1);
+        var output = new double[1];
+
+        line.push(double.NaN, new[] { 1.0 });
+        Assert.False(line.sample(100, output));
+
+        line.push(100, new[] { 1.0 });
+        line.push(double.PositiveInfinity, new[] { 9.0 });
+        line.push(101, new[] { 2.0 });
+        Assert.True(line.sample(double.NaN, output));
+        near(2, output[0]);
+        line.sample(500, output);
+        near(2, output[0]);
+    }
+
+    [Fact]
     public void old_snapshots_go_and_the_two_newest_stay()
     {
         var line = new Timeline(1, 1.0);

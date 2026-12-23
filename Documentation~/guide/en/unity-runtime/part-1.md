@@ -28,7 +28,7 @@ Unity scene
 ```
 
 1. You add `AnsekaiBehaviour` to a GameObject and fill url and game key. Awake points `AnsekaiLog.on_error` at `Debug.LogError`, remembers itself as the newest instance and (by default) calls `DontDestroyOnLoad`.
-2. When your code reads `behaviour.client` the client is made once (`make_client`): session file goes to `Application.persistentDataPath/ansekai.json`; the `rooms.on_join` event is hooked to `SyncRoom.attach` so every joined room is watched for synced objects.
+2. When your code reads `behaviour.client` the client is made once (`make_client`): the session goes to a file of this server and game under `Application.persistentDataPath` (`SessionFile.path`), or stays in memory when `keep_session_` is off; the `rooms.on_join` event is hooked to `SyncRoom.attach` so every joined room is watched for synced objects.
 3. A call such as `client.data.set(...)` builds a JSON text, calls `IBackend.call` and returns a request id. Nothing blocks. The native library works on its own threads.
 4. Every frame `Update` calls `client.poll()`. Only inside `poll` do callbacks run, on the main thread. So you may touch scenes inside callbacks.
 5. The Task twins (`*_async`) wrap the same callback call in a `Task` that completes inside `poll`.
@@ -41,7 +41,7 @@ Unity scene
 A `MonoBehaviour` (`[DisallowMultipleComponent]`, sealed) in namespace `ansekai`. Put it on one object. It makes the client, polls it every frame and disposes it on destroy. It also holds the prefab list that `AnsekaiSync` uses to make objects for other players.
 
 #### `AnsekaiBehaviour` (class) and serialized fields
-Fields shown in the inspector: `url_` (server address), `game_key_` (from the SDK page of the panel), `keep_between_scenes_` (default true), `insecure_tls_` (skip certificate check, only works for localhost / 127.x, see `AnsekaiOptions.insecure_tls`), `synced_prefabs_` (array of prefabs by name; tooltip: what AnsekaiSync makes for synced objects of other players).
+Fields shown in the inspector: `url_` (server address), `game_key_` (from the SDK page of the panel), `keep_between_scenes_` (default true), `insecure_tls_` (skip certificate check, only works for localhost / 127.x, see `AnsekaiOptions.insecure_tls`), `keep_session_` (default true; off keeps the token in memory only and removes the session that was kept), `synced_prefabs_` (array of prefabs by name: the only ones AnsekaiSync makes for synced objects of other players, each needs `AnsekaiSync` on its root).
 Private statics/instance: `current_` (newest instance, static), `client_`.
 
 #### `client` (property)
@@ -63,10 +63,10 @@ Disposes the client and nulls it. This closes the backend; pending callbacks are
 Returns the id of the signed-in player of the newest behaviour (`current_.client_.auth.player?.id`), or null if there is no behaviour, no client, or nobody signed in. Called by `SyncRoom` to decide if an object's holder is "me".
 
 #### `find_prefab(string name)` (internal static)
-Finds a prefab for a synced object of another player: first in `synced_prefabs_` of the newest behaviour (by `prefab.name`), else `Resources.Load<GameObject>(name)` (null for empty name). Called by `SyncRoom` when a spawn event arrives.
+Finds a prefab for a synced object of another player: the one in `synced_prefabs_` of the newest behaviour with that `prefab.name`, null when there is none. The name comes from another player, so nothing outside the list of the game is made. Called by `SyncRoom` when a spawn event arrives.
 
 #### `make_client()` (private)
-Builds `AnsekaiOptions` (url, game key, storage path, insecure_tls) and a new `AnsekaiClient`, subscribes `made.rooms.on_join += SyncRoom.attach`, returns it. Timeouts and threads keep the option defaults.
+Builds `AnsekaiOptions` (url, game key, the storage path of `session_file()`, `memory_only`, insecure_tls) and a new `AnsekaiClient`, subscribes `made.rooms.on_join += SyncRoom.attach`, returns it. Timeouts and threads keep the option defaults.
 
 ### `Runtime/AnsekaiIgnore.cs` — marker component
 
@@ -81,7 +81,7 @@ Put `AnsekaiSync` on an object. Two authorities: **Player** (a player makes it w
 `Player` and `Server`, explained above.
 
 #### Fields
-Inspector: `authority_`, `key_` (id the editor gives a server object, same in every build, how a client finds it), `prefab_` (name of the prefab other clients make; empty means the object's own name), `max_speed_` (m/s, 0 = no speed check), `step_` (default 0.3, stairs this high are not a wall), `skin_` (default 0.08, touching a wall this close is no hit), `delay_` (default 0.1 s, how far behind the room copies are drawn), `only_mine_` (Behaviours turned off on copies: input scripts, camera, audio listener).
+Inspector: `authority_`, `key_` (id the editor gives a server object, same in every build, how a client finds it), `prefab_` (name of the prefab other clients make; empty means the object's own name), `max_speed_` (m/s, 0 = no speed check), `step_` (default 0.3) and `skin_` (default 0.08), which only count on servers up to Ansekai 1.18: on newer ones the template of the room says in the panel how each prefab is checked, `delay_` (default 0.1 s, how far behind the room copies are drawn), `only_mine_` (Behaviours turned off on copies: input scripts, camera, audio listener).
 Private state: `room_` (the `SyncRoom`), `object_` (number the room gave, 0 before), `copy_` (true on a copy of someone else's object), `spawning_` (a spawn call is in flight), `held_` (this player holds a server object now), `was_kinematic_` (Rigidbody state before the room took over), `retry_at_` (earliest time to retry spawn), `last_position_` (for velocity).
 Static: `placed_` dictionary key -> AnsekaiSync for server objects in open scenes.
 
@@ -108,7 +108,7 @@ Uses `SyncRoom.current`.
 Calls `room.room.sync_spawn(options(), callback)`. In the callback: clear `spawning_`; if the component was destroyed or the room ended meanwhile, and the reply was ok and room not ended, despawn the new object and return. If the reply failed, log a warning (adds "join the room with binary on" for `sync_needs_binary`) and set `retry_at_` 5 seconds ahead. On success, store room, object number, last position and call `room.add(object_, this)`.
 
 #### `options()`
-Builds `SyncOptions`: prefab (own name without "(Clone)" if `prefab_` empty), data, max_speed, step, skin, position and rotation in server axes. Shape comes from the first found of CharacterController, CapsuleCollider, SphereCollider, BoxCollider, scaled by `lossyScale` (width = max of |x|,|z|, tall = |y|). Center is transformed by the object's transform and converted to server axes. No collider: no shape set.
+Builds `SyncOptions`: prefab (own name without "(Clone)" if `prefab_` empty), data, max_speed, step, skin, position and rotation in server axes. Shape comes from the first found of CharacterController, CapsuleCollider, SphereCollider, BoxCollider, scaled by `lossyScale` (width = max of |x|,|z|, tall = |y|). Center is transformed by the object's transform and converted to server axes. No collider: no shape set. Servers up to Ansekai 1.18 check with this shape, on newer ones the template of the room decides.
 
 #### `capsule(made, radius, height)` (static)
 Sets Capsule shape; the server wants only the straight part so `height = max(height - 2*radius, 0)`.
@@ -210,12 +210,20 @@ Default writes to `Console.Error`. `AnsekaiBehaviour` swaps it for `Debug.LogErr
 ### `Runtime/Core/AnsekaiOptions.cs` — what a client starts with
 
 #### `AnsekaiOptions` (class) fields
-Fields mirror the native SDK options. `url` (server address, e.g. https://ansekai.dev), `game_key`, `storage_path` (a file for session and game home; null = in memory), `timeout_ms` (default 10000, per call), `threads` (default 3, calls waiting on the network at once), `ca_pem` (extra trusted roots in PEM), `insecure_tls` (skip certificate check only for localhost and 127.x; other hosts are always checked).
+Fields mirror the native SDK options. `url` (server address, e.g. https://ansekai.dev), `game_key`, `storage_path` (a file for session and game home; null = in memory; a WebGL build uses the storage of the page instead), `memory_only` (default false; the token stays in memory on every platform and a session kept in the page is removed), `timeout_ms` (default 10000, per call), `threads` (default 3, calls waiting on the network at once), `ca_pem` (extra trusted roots in PEM), `insecure_tls` (skip certificate check only for localhost and 127.x; other hosts are always checked).
 
 ### `Runtime/Core/AnsekaiResult.cs` — how a raw call ended
 
 #### `AnsekaiResult` (class)
 Read-only fields: `request` (id, 0 if never started), `status` (HTTP status, 0 = no answer), `error` (code like `not_signed_in`, `network_error`, `timeout`; null on success), `retry_after` (seconds, with `rate_limited`), `body` (JSON answer, "null" if none), `protocol` (connection the module asks for, empty when this one is right), `body_bytes` (only for a download into memory). Property `ok` = `error == null`. Constructor takes all (body_bytes optional).
+
+### `Runtime/Core/SessionFile.cs` — the file a session stays in
+
+#### `path(folder, url, game_key)` (internal static)
+`<folder>/ansekai-<16 hex>.json`, the 16 hex digits are FNV-1a of the address and the key, so two builds of one product with another server or game never read each other's session. A trailing slash of the url changes nothing; another url or key is another file, so a game that changes them signs its players out unless it sets `storage_path` itself. Earlier versions kept every session in `ansekai.json`: when the own file isn't there yet that one is moved to it, so a player stays signed in after the update and only the first client that starts takes it.
+
+#### `forget(folder, url, game_key)` (internal static)
+Deletes that file, for a game that turned `keep_session_` off.
 
 ### `Runtime/Core/ErrorCodes.cs` — error code strings
 
@@ -275,7 +283,7 @@ Writes by kind. Whole numbers below 1e15 print as integers; others use round-tri
 Escapes `"`, `\`, newline, CR, tab; other chars below 0x20 as `\uXXXX`.
 
 #### `Reader` (private class)
-Methods: `at_end`, `fail(why)` (builds the FormatException), `skip_space`, `read_value` (dispatch on first char), `expect(word)` (true/false/null), `read_object`, `read_array`, `read_text` (handles escapes including `\uXXXX`; a surrogate pair becomes two chars, which is fine for .NET strings), `read_number` (takes chars in `+-0123456789.eE`, then `double.TryParse` with invariant culture). Edge cases: duplicate keys in an object are kept in the list (get returns the first); numbers all become doubles, so a 64-bit integer above 2^53 loses precision.
+Methods: `at_end`, `fail(why)` (builds the FormatException), `skip_space`, `read_value` (dispatch on first char), `expect(word)` (true/false/null), `nested(read)` (counts the levels: text deeper than `kMaxDepth` 300 is refused, the server reads 256), `read_object`, `read_array`, `read_text` (handles escapes including `\uXXXX`; a surrogate pair becomes two chars, which is fine for .NET strings), `read_number` (takes chars in `+-0123456789.eE`, then `double.TryParse` with invariant culture). Edge cases: duplicate keys in an object are kept in the list (get returns the first); numbers all become doubles, so a 64-bit integer above 2^53 loses precision.
 
 ### `Runtime/Core/Auth.cs` — accounts and guests
 
@@ -422,12 +430,12 @@ Compiled except in a WebGL player. `internal static class Native`.
 | `AnsekaiOptions.timeout_ms` | 10000 | Timeout of one call |
 | `AnsekaiOptions.threads` | 3 | Calls waiting on the network at once |
 | `AnsekaiOptions.insecure_tls` | false | Only skips checks for localhost / 127.x |
-| session file | `persistentDataPath/ansekai.json` | Where the Unity component keeps the session |
+| session file | `persistentDataPath/ansekai-<16 hex>.json` | Where the Unity component keeps the session |
 | `AnsekaiBehaviour.keep_between_scenes_` | true | DontDestroyOnLoad |
 | `AnsekaiSync.step_` | 0.3 | Stair height that is no wall |
 | `AnsekaiSync.skin_` | 0.08 | Wall touch distance that is no hit |
 | `AnsekaiSync.delay_` | 0.1 s | Render delay of copies |
-| `AnsekaiSync.max_speed_` | 0 | No speed check |
+| `AnsekaiSync.max_speed_` | 0 | No speed check, only counts on servers up to Ansekai 1.18 |
 | `AnsekaiSync` spawn retry | 5 s | Wait after a failed spawn |
 | `AnsekaiSync.data` | up to 1 KB | JSON copies receive |
 | `CacheOptions.ttl` | 0 = unset; max 30 days | Seconds to live |
@@ -449,6 +457,7 @@ Compiled except in a WebGL player. `internal static class Native`.
 | `kTlsError` | tls_error | TLS failed |
 | `kUnknownMethod` | unknown_method | Method name not known |
 | `kAborted` | aborted | Cancelled |
+| `kOutOfMemory` | out_of_memory | The answer doesn't fit in the memory of the device; `download_file` writes a big file to the disk |
 | `kCannotStart` | cannot_start | Call never started (e.g. params not a JSON object) |
 
 ## Things that bite

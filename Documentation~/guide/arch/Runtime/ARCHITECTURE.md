@@ -81,7 +81,7 @@ Room.leave: marks ended at once; NativeBackend.room_leave removes the listener a
 ```
 Own player object (Authority.Player)                 Other client
  LateUpdate: spawn(room) once (retry 5 s after fail)       SyncRoom.heard(spawn event)
-  -> room.sync_spawn(options()) ------ server ------>      make(): find_prefab -> Instantiate
+  -> room.sync_spawn(options()) ------ server ------>      make(): Synced Prefabs -> Instantiate
  every frame: room.sync_move(pose, velocity) ----->        AnsekaiSync.become_copy
                                                            LateUpdate: draw() <- Timeline blend of snapshots,
  server checks move (walls, speed, steps)                  delay_ = 0.1 s behind the room clock
@@ -101,7 +101,7 @@ All positions on the wire are in server axes (z flipped). Convert with `to_serve
 | `current_` (newest behaviour), `placed_` (server objects by key) | Static memory | Until domain reload; `close_last_run` clears the SyncRoom side at Play start |
 | `NativeBackend` statics: `pending_`, listener dictionaries, `next_token_`, `open_`, `lock_` | Static memory | Shared by all native clients of the process |
 | Per backend: `tokens_`, `subscriptions_`, `rooms_`, `not_started_`, `client_` pointer | Memory | Until `Dispose` |
-| Session (login) | A file: `Application.persistentDataPath/ansekai.json` (`AnsekaiOptions.storage_path`); written by the native library (how it is protected: unclear, not in this folder) | Across runs |
+| Session (login) | A file for each server and game: `Application.persistentDataPath/ansekai-<16 hex>.json` (`SessionFile`, `AnsekaiOptions.storage_path`), written by the native library for the user of the machine alone; `localStorage` of the page in a WebGL build; memory with `memory_only` | Across runs |
 | Player Data, Realtime, Cache, Storage, rooms | On the server (main/node), never in this module | Server-side |
 | Room clock, snapshots | `Room` / native library / `Timeline` (1 s of snapshots) | While the room lives |
 | Database | None here | - |
@@ -136,10 +136,11 @@ All positions on the wire are in server axes (z flipped). Convert with `to_serve
 
 ## 6. Security boundaries
 
-- The client trusts the server for results, but the server never trusts the client: sync moves are checked by the server (walls, speed, steps) and corrected; this module only sends poses.
+- The client trusts the server for results, but the server never trusts the client: sync moves are checked by the server (walls, speed, steps) and corrected; this module only sends poses. The shape and the speed a prefab is checked with are in the template of the room, what this module sends for them only counts on servers up to Ansekai 1.18.
+- Other players name the prefab of their objects: only a prefab of Synced Prefabs with `AnsekaiSync` on it is made, and a room warns about 16 other names at most.
 - Transport security (TLS, post-quantum key exchange, sealed Self packets) lives in the native/Web SDK. This module passes `insecure_tls`, which only skips checks for localhost / 127.x and cannot reach a remote host. `ca_pem` can be given in `AnsekaiOptions`.
 - What it checks: `url`/`game_key` not empty; `method` and `done` not null in `AnsekaiClient.call`; `Rooms.join` returns null for an empty id; params must be a JSON object, else `cannot_start`.
-- What it parses from outside: server bodies through `JsonValue.try_parse` (returns null for text that is not JSON instead of throwing; a missing path reads as null). Large 64-bit numbers lose precision above 2^53 because JSON numbers are doubles.
+- What it parses from outside: server bodies through `JsonValue.try_parse` (returns null for text that is not JSON instead of throwing; a missing path reads as null; text deeper than 300 levels is refused). Large 64-bit numbers lose precision above 2^53 because JSON numbers are doubles.
 - The game key identifies the game; it sits in the scene (`game_key_`) and so in the build (whether it is secret: unclear, treat it as public).
 - Native strings and bytes are copied before the callback returns; nothing keeps a pointer after that.
 - A browser build cannot use `upload_file`/`download_file` (no disk).

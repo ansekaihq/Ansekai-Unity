@@ -20,7 +20,7 @@ Terimler: **Ansekai** = oyun backend'i. **main** = merkezi sunucu (hesaplar, API
  yayıncılar / CI --> assemble.py --> make-meta.py ;  make-asset-store.py
 ```
 
-Kim çağırır: Unity (menü öğesi, derleme geri çağrısı), geliştirici (tıklar), CI (`.github/workflows/release.yml` `assemble.py --require-all` çalıştırır; `ci.yml` `make-meta.py` çalıştırır ve hiçbir şeyin değişmediğini denetler). Neyi çağırır: Ansekai HTTP rotaları `POST /api/worlds/ticket` ve `POST /api/worlds/upload`, Unity Editor API'leri, `git`, `tar`, `typst` Python modülü.
+Kim çağırır: Unity (menü öğesi, derleme geri çağrısı), geliştirici (tıklar), CI (`.github/workflows/release.yml` `assemble.py --require-all --check` çalıştırır; `ci.yml` `make-meta.py` çalıştırır ve hiçbir şeyin değişmediğini denetler). Neyi çağırır: Ansekai HTTP rotaları `POST /api/worlds/ticket` ve `POST /api/worlds/upload`, Unity Editor API'leri, `git`, `tar`, `typst` Python modülü.
 
 ## Dosyalar
 
@@ -32,6 +32,7 @@ Kim çağırır: Unity (menü öğesi, derleme geri çağrısı), geliştirici (
 | `Editor/World/WorldUpload.cs` | `WorldUpload.send`, `WorldUploadException`: iki HTTP çağrısı | [part-1](part-1.md#editorworldworlduploadcs--dosyayı-sunucuya-gönderir) |
 | `Editor/Ansekai.Editor.asmdef` | assembly tanımı: ad `Ansekai.Editor`, yalnız Editor platformu, `Ansekai.Runtime`'a başvurur | (yalnız bu dosya, part'ta girişi yok) |
 | `tools~/assemble.py` | `LIBRARIES`, `main`: native kütüphaneleri `Runtime/Plugins` içine kopyalar | [part-1](part-1.md#toolsassemblepy--native-kütüphaneleri-pakete-koyar) |
+| `tools~/pin-native.py` | `main`: paketin native sürümünü özetleriyle `tools~/native.json`'a yazar | [part-1](part-1.md#toolspin-nativepy--paketin-native-sürümünü-yazar) |
 | `tools~/make-asset-store.py` | `KEPT`, `PLAIN_IMPORTER`, `meta`, `main`: Asset Store klasörü | [part-1](part-1.md#toolsmake-asset-storepy--asset-store-klasörünü-oluşturur) |
 | `tools~/make-meta.py` | `ROOTS`, `PLUGINS`, `LIBRARIES`, `plugin_importer`, `write`: eksik `.meta` dosyaları | [part-1](part-1.md#toolsmake-metapy--eksik-meta-dosyalarını-yazar) |
 

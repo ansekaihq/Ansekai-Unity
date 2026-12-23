@@ -11,7 +11,10 @@ namespace ansekai
         [SerializeField] bool keep_between_scenes_ = true;
         [SerializeField] bool insecure_tls_;
 
-        [Tooltip("What AnsekaiSync makes for the synced objects of other players, by the name of the prefab")]
+        [Tooltip("The player stays signed in between runs. Off keeps the session in memory only and removes the one that was kept, every start signs in again")]
+        [SerializeField] bool keep_session_ = true;
+
+        [Tooltip("What AnsekaiSync makes for the synced objects of other players, by the name of the prefab. Only these are made, each needs AnsekaiSync on it")]
         [SerializeField] GameObject[] synced_prefabs_ = new GameObject[0];
 
         static AnsekaiBehaviour current_;
@@ -60,10 +63,11 @@ namespace ansekai
             return current_ != null && current_.client_ != null ? current_.client_.auth.player?.id : null;
         }
 
-        // A prefab for a synced object of another player: one of Synced Prefabs of the newest AnsekaiBehaviour, or one in a Resources folder
+        // A prefab for a synced object of another player: one of Synced Prefabs of the newest AnsekaiBehaviour. The name comes from that player,
+        // so the list of the game is all it can name
         internal static GameObject find_prefab(string name)
         {
-            if (current_ != null)
+            if (current_ != null && !string.IsNullOrEmpty(name))
             {
                 foreach (var prefab in current_.synced_prefabs_)
                 {
@@ -74,7 +78,7 @@ namespace ansekai
                 }
             }
 
-            return string.IsNullOrEmpty(name) ? null : Resources.Load<GameObject>(name);
+            return null;
         }
 
         AnsekaiClient make_client()
@@ -83,8 +87,8 @@ namespace ansekai
             {
                 url = url_,
                 game_key = game_key_,
-                // The session stays between runs, in the folder Unity keeps for the player
-                storage_path = System.IO.Path.Combine(Application.persistentDataPath, "ansekai.json"),
+                storage_path = session_file(),
+                memory_only = !keep_session_,
                 insecure_tls = insecure_tls_,
             });
 
@@ -92,6 +96,22 @@ namespace ansekai
             made.rooms.on_join += SyncRoom.attach;
 
             return made;
+        }
+
+        // The session stays between runs in the folder Unity keeps for the player, in a file of this server and game; a browser has the storage of the page
+        string session_file()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return null;
+#else
+            if (!keep_session_)
+            {
+                SessionFile.forget(Application.persistentDataPath, url_, game_key_);
+                return null;
+            }
+
+            return SessionFile.path(Application.persistentDataPath, url_, game_key_);
+#endif
         }
     }
 }

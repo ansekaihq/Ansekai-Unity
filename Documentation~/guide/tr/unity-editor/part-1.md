@@ -8,7 +8,7 @@ Bu bölüm, Unity paketinde (repo Ansekai-Unity, klasör `SDKs/unity`) bir oyunu
 
 Önce bazı terimler. **Ansekai** oyun backend'idir (sunucu tarafı: hesaplar, odalar, eklentiler, depolama, fizik). **World** (dünya), bir seviyenin kaydedilmiş sabit çarpışma şeklidir (kutular, küreler, mesh'ler, arazi); sunucu bunu fizik ve hile önleme (anti-cheat) için kullanır ve panelde (yönetici web sayfası) **Worlds** sekmesinde görünür. **Collider**, Unity'nin görünmez fizik şeklidir. **Room** (oda), sunucuda çalışan tek bir maçtır. **Main**, hesapları ve API'yi elinde tutan merkezi Ansekai sunucusudur; bir oyunun **home**'u (ana sunucusu), o oyunun yaşadığı sunucudur (node); yükleme önce main'e gidip bir bilet (ticket) alır, sonra home'a gider. **Deploy key** (yayın anahtarı), bir oyunun yazma izni olan gizli anahtarıdır (panelde Settings > Deploy keys bölümünde üretilir). **AnsekaiSync**, bir GameObject'in konumunu ağ üzerinden eşleyen bileşendir; **authority** (yetki) alanı onu kimin hareket ettirdiğini söyler (oyuncu veya sunucu). **AnsekaiIgnore** bir işaret bileşenidir: bir nesneye konunca o nesne dışa aktarmanın dışında kalır. **Native libraries** (yerel kütüphaneler), Unity paketinin çalışma anında yüklediği derlenmiş C++ SDK çekirdeğidir (Ansekai-Native reposundan).
 
-İkinci grup `tools~` klasörüdür: paketi yayınlayan kişilerin (oyun geliştiricilerin değil) kullandığı üç Python betiği. Unity adı `~` ile biten klasörleri atlar, bu yüzden bu betikler asla varlık (asset) olarak içe aktarılmaz. Betikler native kütüphaneleri pakete koyar (`assemble.py`), Unity'nin ihtiyaç duyduğu `.meta` dosyalarını yazar (`make-meta.py`) ve Unity Asset Store için klasörü hazırlar (`make-asset-store.py`).
+İkinci grup `tools~` klasörüdür: paketi yayınlayan kişilerin (oyun geliştiricilerin değil) kullandığı dört Python betiği. Unity adı `~` ile biten klasörleri atlar, bu yüzden bu betikler asla varlık (asset) olarak içe aktarılmaz. Betikler native kütüphaneleri pakete koyar (`assemble.py`), onların geldiği Ansekai-Native sürümünü yazar (`pin-native.py`), Unity'nin ihtiyaç duyduğu `.meta` dosyalarını yazar (`make-meta.py`) ve Unity Asset Store için klasörü hazırlar (`make-asset-store.py`).
 
 ## Baştan sona nasıl çalışır
 
@@ -16,7 +16,7 @@ Bir sahnenin dışa aktarılması:
 
 ```
 You: Ansekai > Export Scene...            (SceneExport.open)
-  -> window opens, fields load from EditorPrefs (OnEnable)
+  -> window opens, fields load from EditorPrefs, the deploy key from SessionState (OnEnable)
   -> you press Export                       (OnGUI -> export)
        -> gather()  walks every loaded scene, every Collider
             -> unique_key()  gives each server-moved object a key
@@ -61,7 +61,7 @@ Unity ön işleme adımlarını bu sayıya göre, en küçük önce olacak şeki
 Bir `EditorWindow` (Editor içinde bir pencere). Yorumu kuralları söyler: açık sahnelerin sabit çarpışması, oyunun Worlds bölümüne kilitli bir dünya olarak gider; aynı dünya adıyla yapılan yeni bir dışa aktarma onun sonraki sürümüdür. Trigger olmayan ve Rigidbody'si olmayan, etkin her collider sabit gövde (still body) olarak girer; `AnsekaiIgnore` altındaki dışarıda kalır; yetkisi Server olan `AnsekaiSync`'li bir nesne, anahtarıyla birlikte "hareket eden nesne" olarak girer; yetkisi oyuncu olan dışarıda kalır. Namespace `ansekai.editor`. Paketin runtime kısmından `JsonValue`, `AnsekaiSync`, `AnsekaiIgnore`, `to_vec3`, `to_quat` kullanır.
 
 #### `kPrefix` (const string, `"ansekai.export."`)
-Her EditorPrefs anahtarının başlangıcı. Yorum, deploy key'in bir sır olduğunu söyler: bu makinenin tercihlerinde kalır, asla projede kalmaz (yani git'e commit edilmez).
+Her EditorPrefs ve SessionState anahtarının başlangıcı. Deploy key bir sırdır: editör kapanana kadar onun belleğinde (`SessionState`) kalır, asla projede ya da tercihlerde durmaz.
 
 #### `kMaxHeightfield` (const int, `2049`)
 Sunucunun kabul ettiği en büyük arazi ızgara kenarı (kenar başına örnek sayısı). `add_terrain`, daha ince araziler sığana kadar yarıya indirir.
@@ -76,20 +76,20 @@ Pencereyi "Export to Ansekai" başlığıyla, yüzen bir yardımcı pencere olar
 Bir EditorPrefs anahtarı üretir: `kPrefix` + `Application.dataPath` değerinin onaltılık (hex) karması + `"."` + name. Neden: aynı makinedeki iki farklı proje ayarlarını ayrı tutsun diye. Sınır durumu: bir string'in `GetHashCode` değeri bazı .NET çalışma zamanlarında çalıştırmadan çalıştırmaya değişebilir (belirsiz: Unity'nin Mono'sunun kararlı bir değer verip vermediği denetlenmedi; vermiyorsa kaydedilen değerler bir daha bulunamaz).
 
 #### `OnEnable()`
-Pencere açılınca Unity çağırır. `url_`, `game_id_`, `deploy_key_` değerlerini EditorPrefs'ten yükler (yoksa boş). `name_`, etkin sahne adını içeren bir anahtardan yüklenir; kayıtlı bir şey yoksa dünya adı varsayılan olarak etkin sahnenin adı olur.
+Pencere açılınca Unity çağırır. `url_` ve `game_id_` değerlerini EditorPrefs'ten yükler (yoksa boş). `deploy_key_`, `SessionState`'ten ya da CLI'daki gibi ortamın `ANSEKAI_DEPLOY_KEY` değişkeninden gelir; önceki bir sürümün EditorPrefs'te bıraktığı anahtar ilk seferde oradan taşınır. `name_`, etkin sahne adını içeren bir anahtardan yüklenir; kayıtlı bir şey yoksa dünya adı varsayılan olarak etkin sahnenin adı olur.
 
 #### `OnGUI()`
 Pencereyi her karede çizer: bir yardım kutusu, Server, Game id, Deploy key (parola alanı, yani gizli), World metin alanları; Export düğmesi; ve `status_` boş değilse durum kutusu. Gönderim sürerken veya dört değerden biri boşken düğme devre dışıdır (`DisabledScope`). `sending_` true iken etiket "Sending..." olur. Tıklamak `export()` çağırır.
 
 #### `export()` (async void)
 Ana eylem. Adımlar sırasıyla:
-1. Dört değeri (kırpılmış) EditorPrefs'e kaydeder. Bu yüzden deploy key, makinenin tercihlerine düz biçimde yazılır (EditorPrefs şifrelenmez; kodda yalnızca "bu makinenin tercihlerinde kalır" denir).
+1. Url'yi, game id'yi ve adı (kırpılmış) EditorPrefs'e, deploy key'i editör kapanınca silinen `SessionState`'e kaydeder.
 2. `gather(skipped)` çağırır. `skipped`, dışa aktarılamayan collider'lar için metin notlarından oluşan bir listedir.
 3. `world.bodies == 0 && world.objects == 0` ise durumu "The open scenes have no still collider." yapar ve döner.
 4. Bir `source` JSON nesnesi oluşturur: engine `"unity"`, Unity sürümü, etkin sahne adı. Bilgi amacıyla dosyanın içine girer.
 5. `sending_` değerini ayarlar, "Sending N bodies..." gösterir, yeniden çizer.
 6. `world.to_bytes(source)` ile `WorldUpload.send(...)` çağrısını bekler (await). Başarıda durum; adı, sürümü (`answer["version"]`), sunucunun cevabındaki gövde ve üçgen sayısını, yerel dosyadan hareket eden nesne sayısını ve varsa atlananlar listesiyle "Left out: ..." metnini gösterir.
-7. Hatalar: 401 durumlu `WorldUploadException`, "The deploy key isn't one of this game that writes." gösterir; sunucunun diğer ret cevapları "The server refused it: " + mesaj gösterir; diğer her istisna "It couldn't be sent: " + mesaj gösterir. `finally` bloğu her zaman `sending_` değerini temizler ve yeniden çizer.
+7. Hatalar: 401 durumlu `WorldUploadException`, "The deploy key isn't one of this game that writes." gösterir; sunucunun diğer ret cevapları "The server refused it: " + mesaj gösterir; 0 durumu (`invalid_url`) ve diğer her istisna "It couldn't be sent: " + mesaj gösterir. `finally` bloğu her zaman `sending_` değerini temizler ve yeniden çizer.
 
 `async void` olduğu için try'ın dışında fırlatılan bir istisna (örneğin `gather` içinde) pencere tarafından yakalanmaz ve Unity'nin loguna gider. `export` komutunu hızlıca iki kez çağırmayı yalnızca devre dışı düğme engeller. "Sending" mesajındaki `bodies` sayısının yalnızca sabit gövdeler olduğuna dikkat edin. Yalnızca `OnGUI` içinden çağrılır.
 
@@ -178,25 +178,32 @@ Sunucu reddettiğinde fırlatılır. Alanlar: `status` (HTTP durumu) ve `error` 
 
 #### `send(url, game_id, deploy_key, name, file, cancel = default)` (public static async, `Task<JsonValue>` döndürür)
 Parametreler: sunucu temel URL'si, oyun kimliği, deploy key, dünya adı, dosya baytları, isteğe bağlı iptal belirteci (cancellation token). Sunucunun JSON cevabını döndürür: `{"version", "world": {"id","name","bodies","triangles","size",...}}`. Adımlar:
-1. URL'nin sonundaki `/` kaldırılır.
+1. URL'nin sonundaki `/` kaldırılır; `https://` ya da `http://` olmayan bir URL `invalid_url` fırlatır.
 2. `{url}/api/worlds/ticket` adresine, JSON `{"gameId": ...}` ve `Authorization: Bearer <deploy key>` başlığıyla `POST`. Bu, main sunucudan bir bilet (ticket; yüklemek için kısa süreli bir izin) ister.
-3. `ticket["url"]` okunur (oyunun home'u). Boşsa özgün URL kullanılır.
+3. `ticket["url"]` okunur (oyunun home'u). Boşsa özgün URL kullanılır. `server_of`'un kabul etmediği bir adres `invalid_url` fırlatır ve dünya hiçbir yere gitmez.
 4. `{home}/api/worlds/upload?name=<escaped>&engine=unity` adresine, dosya `application/octet-stream` olarak ve `X-Ansekai-Ticket: <ticket>` başlığıyla `POST`.
 5. Cevap döndürülür.
 O adda bir dünya varsa dosya onun sonraki sürümü olur; yoksa yeni bir kilitli dünya oluşturulur. Hatalar: bir ret `WorldUploadException` fırlatır; ağ hataları ve zaman aşımları olağan .NET istisnalarını fırlatır. Ad `Uri.EscapeDataString` ile URL'ye uygun hale getirilir (escape). Cevapta `"ticket"` alanı yoksa boş bir bilet gönderilir ve sunucu onu reddeder (belirsiz: tam sunucu hatası bu dosyada yok).
+
+#### `server_of(url, named)` (internal static)
+Sunucunun home için söylediği adres, sorgusu olmadan: içinde kullanıcı olmayan bir `http` ya da `https` adresi değilse, ve pencerenin url'si `https` iken o da `https` değilse null.
 
 #### `answer(request, cancel)` (özel static async)
 `http_` ile bir istek gönderir, isteği ve cevabı serbest bırakır (dispose), gövdeyi metin olarak okur ve `JsonValue.try_parse` ile ayrıştırır (JSON değilse boş bir nesne). Durum başarılı değilse `WorldUploadException(status, json["error"] veya "http_<status>", json["message"])` fırlatır. Aksi halde JSON'u döndürür.
 
 ### `tools~/assemble.py` — native kütüphaneleri pakete koyar
 
-Kullanım: `python3 tools~/assemble.py <folder> [--require-all]`, repo kökünden çalıştırılır. Klasör, Ansekai-Native'in bir sürümünün dosyalarını varlık adlarıyla tutar. Kütüphaneler git'te tutulmaz; bir sürüm onları bir araya getirir (assemble). README ve yayın iş akışı (`.github/workflows/release.yml`, `--require-all` ile) tarafından başvurulur; CI iş akışı `make-meta.py` dosyasını doğrudan çalıştırır.
+Kullanım: `python3 tools~/assemble.py <folder> [--require-all] [--check]`, repo kökünden çalıştırılır. Klasör, Ansekai-Native'in bir sürümünün dosyalarını varlık adlarıyla tutar. Kütüphaneler git'te tutulmaz; bir sürüm onları bir araya getirir (assemble). README ve yayın iş akışı (`.github/workflows/release.yml`, `--require-all --check` ile) tarafından başvurulur; CI iş akışı `make-meta.py` dosyasını doğrudan çalıştırır.
 
 #### `LIBRARIES` (dict)
 Yayın varlık adından paket yoluna: `ansekai-windows-x86_64.dll` için `Runtime/Plugins/Windows/x86_64/ansekai.dll`; `libansekai-macos.dylib` için `Runtime/Plugins/macOS/libansekai.dylib`; `libansekai-linux-x86_64.so` için `Runtime/Plugins/Linux/x86_64/libansekai.so`; `libansekai-android-arm64.so` için `Runtime/Plugins/Android/arm64-v8a/libansekai.so`; `libansekai-ios-arm64.a` için `Runtime/Plugins/iOS/libansekai.a`.
 
 #### `main()`
-`--` ile başlamayan argümanları alır; tam olarak bir tane olmalı ve bir klasör olmalıdır, aksi halde modülün docstring'ini (kullanım) yazdırıp çıkar. Her kütüphane için dosyayı kopyalar (klasörleri oluşturarak) ve `placed <target>` yazdırır; eksik olanlar toplanır ve `missing: ...` olarak yazdırılır. `--require-all` ile herhangi bir eksik dosya "a release of the package needs every library" mesajıyla durdurur. Sonunda `make-meta.py` dosyasını (yanında duran) aynı Python ile, `check=True` ile çalıştırır. Sonradan başarısız olursa kopyalamanın geri alınmadığına dikkat edin. Hedefler göreli yollardır, bu yüzden geçerli klasör repo kökü olmalıdır. `main()` en altta koşulsuz çağrılır (`if __name__` koruması yok), yani dosyayı içe aktarmak onu çalıştırır.
+`--` ile başlamayan argümanları alır; tam olarak bir tane olmalı ve bir klasör olmalıdır, aksi halde modülün docstring'ini (kullanım) yazdırıp çıkar. Her kütüphane için dosyayı kopyalar (klasörleri oluşturarak) ve `placed <target>` yazdırır; eksik olanlar toplanır ve `missing: ...` olarak yazdırılır. `--check` ile `check(folder)` önce her kütüphanenin SHA-256'sını `tools~/native.json` ile karşılaştırır ve farklı olanda durur. `--require-all` ile herhangi bir eksik dosya "a release of the package needs every library" mesajıyla durdurur. Sonunda `make-meta.py` dosyasını (yanında duran) aynı Python ile, `check=True` ile çalıştırır. Sonradan başarısız olursa kopyalamanın geri alınmadığına dikkat edin. Hedefler göreli yollardır, bu yüzden geçerli klasör repo kökü olmalıdır. `main()` en altta koşulsuz çağrılır (`if __name__` koruması yok), yani dosyayı içe aktarmak onu çalıştırır.
+
+### `tools~/pin-native.py` — paketin native sürümünü yazar
+
+Kullanım: `python3 tools~/pin-native.py <tag>`, repo kökünden çalıştırılır, `gh` ister. Ansekai-Native'in o sürümünün kütüphanelerini indirir ve `tools~/native.json` dosyasını yazar: `{"tag", "sha256": {varlık: özet}}`. Yayın iş akışı tam olarak o sürümü alır, kütüphaneleri `assemble.py --check` ile denetler ve daha yeni bir native sürüm varsa bir tag'de durur; böylece yeni sürüm unutulmaz.
 
 ### `tools~/make-asset-store.py` — Asset Store klasörünü oluşturur
 
@@ -251,8 +258,8 @@ Meta gövdeleri. `IMPORTERS`, `.cs` (MonoImporter), `.asmdef` (AssemblyDefinitio
 
 | Ad | Değer | Anlamı |
 |---|---|---|
-| `kPrefix` (SceneExport) | `"ansekai.export."` | EditorPrefs anahtarlarının başlangıcı |
-| EditorPrefs anahtarları | `url`, `game`, `deploy_key`, `name.<scene>` | proje başına kaydedilir (`Application.dataPath` karması) |
+| `kPrefix` (SceneExport) | `"ansekai.export."` | EditorPrefs ve SessionState anahtarlarının başlangıcı |
+| EditorPrefs anahtarları | `url`, `game`, `name.<scene>`; `deploy_key` SessionState'tedir | proje başına kaydedilir (`Application.dataPath` karması) |
 | `kMaxHeightfield` | 2049 | gönderilen en büyük arazi kenarı; daha ince olan yarıya indirilir |
 | `WorldFile.kMaxConvexPoints` | 256 | dışbükey gövdenin en fazla nokta sayısı; bunun üstünde mesh üçgen olarak gönderilir |
 | `Surface.friction` varsayılanı | 0.6 | hiçbiri verilmediğinde sürtünme |
@@ -264,13 +271,15 @@ Meta gövdeleri. `IMPORTERS`, `.cs` (MonoImporter), `.asmdef` (AssemblyDefinitio
 | Yükleme rotası | `POST /api/worlds/upload?name=&engine=unity` | başlık `X-Ansekai-Ticket` |
 | `callbackOrder` | 0 | Android ön işleme adımının sırası |
 | `--require-all` | bayrak | bir kütüphane eksikse assemble.py başarısız olur |
+| `--check` | bayrak | bir kütüphane `tools~/native.json`'daki değilse assemble.py başarısız olur |
 | `LIBRARIES` (assemble) | 5 yayın varlığı | windows, macos, linux, android arm64, ios arm64 |
 | Yeni anahtar uzunluğu | 12 hex karakter | `unique_key` içinde bir GUID'den |
 | Kapsül düz kısım sınırı | 0.001 | bunun altında kapsül küre olarak gönderilir |
 
 ## Dikkat edilmesi gerekenler
 
-- Deploy key, makinede EditorPrefs içinde saklanır. Projede değildir.
+- Editör kapandıktan sonra deploy key yeniden sorulur; ortamında `ANSEKAI_DEPLOY_KEY` varsa sorulmaz.
+- Paketin bir sürümü `tools~/native.json`'daki Ansekai-Native sürümünü alır: native SDK'nın her sürümünden sonra `tools~/pin-native.py` çalıştırın.
 - `unique_key`, dışa aktarma sırasında sahnenizi değiştirir (`key_` yazar ve sahneyi kirli işaretler). Sonrasında sahneyi kaydedin, yoksa anahtarlar bir sonraki seferde yine değişir.
 - Anahtar kümesi sahne başınadır, sahneler arası değildir; bu yüzden birlikte açık iki sahne aynı anahtarı taşıyabilir (bkz. `gather`).
 - Yalnızca yetkisi Server olan, sync ile collider'ı aynı GameObject üzerinde olan ve onun ilk collider'ı olan `AnsekaiSync`, hareket eden nesne olarak dışa aktarılır. Oyuncu yetkili bir sync veya collider'ın üst nesnesindeki bir sync, mesaj verilmeden atlanır.

@@ -1,6 +1,6 @@
 namespace ansekai
 {
-    // The shape the server checks the moves of an object with
+    // The shape of an object, an older server checks its moves with it
     public enum SyncShape
     {
         Capsule = 0, // Upright, radius and the height of its straight part
@@ -30,6 +30,8 @@ namespace ansekai
     }
 
     // What a synced object is. Every place is on the axes of the server: y up, right handed, meters; AnsekaiSync turns those of Unity
+    // What a prefab is checked with, its shape, speed, step and skin, is set in the panel for the template of the room; the ones here only count on servers
+    // up to Ansekai 1.18
     public sealed class SyncOptions
     {
         // What other clients make for it, like the name of a prefab, null for none
@@ -50,7 +52,7 @@ namespace ansekai
         // Of the shape, from the place of the object
         public Vec3 center;
 
-        // Meters a second at most, 0 checks no speed
+        // Meters a second at most on such a server, 0 checks no speed
         public float max_speed;
 
         // Stairs as high as this are no wall

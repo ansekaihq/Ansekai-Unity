@@ -20,7 +20,7 @@ var AnsekaiLibrary = {
       return AnsekaiHost.bridge;
     },
 
-    // A string for C#: UTF-8 with a closing zero in the heap, C# frees it with ansekai_web_free, 0 for null
+    // A string for C#: UTF-8 with a closing zero in the heap, C# frees it with ansekai_web_free, 0 for null and when the heap has no room for it
     text: function (value) {
       if (value === null || value === undefined) {
         return 0;
@@ -29,6 +29,11 @@ var AnsekaiLibrary = {
       var size = lengthBytesUTF8(value) + 1;
       var pointer = _malloc(size);
 
+      if (!pointer) {
+        console.error("Ansekai: the heap has no room for an answer of " + size + " bytes");
+        return 0;
+      }
+
       stringToUTF8(value, pointer, size);
 
       return pointer;
@@ -36,10 +41,17 @@ var AnsekaiLibrary = {
   },
 
   // One command by its name with its arguments as JSON, the answer is JSON in the heap or 0
+  // An error must not go through the frames of C#, that ends the player: it shows in the console and the command has no answer
   ansekai_web_command: function (name, args) {
-    var result = AnsekaiHost.get().command(UTF8ToString(name), args ? JSON.parse(UTF8ToString(args)) : {});
+    try {
+      var result = AnsekaiHost.get().command(UTF8ToString(name), args ? JSON.parse(UTF8ToString(args)) : {});
 
-    return AnsekaiHost.text(result === null ? null : JSON.stringify(result));
+      return AnsekaiHost.text(result === null ? null : JSON.stringify(result));
+    } catch (error) {
+      console.error(error);
+
+      return 0;
+    }
   },
 
   ansekai_web_free: function (pointer) {

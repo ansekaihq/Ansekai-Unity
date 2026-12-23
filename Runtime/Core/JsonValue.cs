@@ -257,6 +257,13 @@ namespace ansekai
                     builder.Append(flag_ ? "true" : "false");
                     break;
                 case JsonKind.Number:
+                    // JSON has no text for what is no number, a browser writes null too
+                    if (double.IsNaN(number_) || double.IsInfinity(number_))
+                    {
+                        builder.Append("null");
+                        break;
+                    }
+
                     builder.Append(number_ == Math.Floor(number_) && Math.Abs(number_) < 1e15 ? ((long)number_).ToString(CultureInfo.InvariantCulture)
                                                                                                  : number_.ToString("R", CultureInfo.InvariantCulture));
                     break;
@@ -330,8 +337,11 @@ namespace ansekai
 
         sealed class Reader
         {
+            const int kMaxDepth = 300; // The server reads 256 levels at most, its answers put a few around them; reading takes a call for each
+
             readonly string text_;
             int at_;
+            int depth_;
 
             public Reader(string text)
             {
@@ -361,14 +371,28 @@ namespace ansekai
 
                 switch (text_[at_])
                 {
-                    case '{': return read_object();
-                    case '[': return read_array();
+                    case '{': return nested(read_object);
+                    case '[': return nested(read_array);
                     case '"': return new JsonValue(read_text());
                     case 't': expect("true"); return new JsonValue(true);
                     case 'f': expect("false"); return new JsonValue(false);
                     case 'n': expect("null"); return kNull;
                     default: return read_number();
                 }
+            }
+
+            JsonValue nested(Func<JsonValue> read)
+            {
+                if (++depth_ > kMaxDepth)
+                {
+                    throw fail("it nests too deep");
+                }
+
+                JsonValue value = read();
+
+                depth_--;
+
+                return value;
             }
 
             void expect(string word)

@@ -1,0 +1,11 @@
+{
+  "tag": "v1.4.0",
+  "sha256": {
+    "ansekai-windows-x86_64.dll": "e84998ede5b9ad9e911c12c3e0e96db293661c9901de81c0695d3b065fb62773",
+    "libansekai-android-arm64.so": "7129e02568d72d6b24a0d0584c38cc85989012c2ad1fc00d0c6fcfa7c5735f64",
+    "libansekai-ios-arm64.a": "ac9f3349575f3371f30cfa63a729d9ad515ec158e0059b45a6a3cf8848eae447",
+    "libansekai-linux-arm64.so": "d993a2ae74ae40251387f3cc516377ab148ecfdcc57acc86cb101952d8b272c9",
+    "libansekai-linux-x86_64.so": "dfe600b7ec0d1e3c6b5a8397566b8c5f518c0eda5621099e91a56c24aa227db6",
+    "libansekai-macos.dylib": "6bb1cbb4d11de7a1efdc576887d5512b03ef4ab779690346a7b6cd93b1e3055f"
+  }
+}

@@ -40,7 +40,7 @@ Dışa aktarma (tek tık):
 
 ```
  export()
-   4 değeri kaydet -> EditorPrefs (kırpılmış)
+   url, game, ad -> EditorPrefs, deploy key -> SessionState (kırpılmış)
    gather(skipped):  yüklü her sahne -> her aktif Collider
         atla: kapalı, trigger, CharacterController, WheelCollider, AnsekaiIgnore altında
         üstlerde AnsekaiSync var mı?
@@ -56,12 +56,13 @@ Dışa aktarma (tek tık):
 
 Dosya: JSON `bodies`, `source` ve `objects` (yalnızca varsa) içerir; büyük diziler (köşeler, indeksler, örnekler, convex noktalar) veri bloğundadır ve JSON `{offset,count}` tutar (offset veri bloğunun başına göredir). Koordinatlar: z'nin işareti değişir, rotasyonun x ve y'si değişir, üçgenler ters sarılır (`WorldFile.add`, `vectors`, `mesh`, `heightfield`).
 
-Yükleme: main'e bilet isteği, `ticket["url"]` okunur (home; boşsa ilk URL), bilet ile home'a yükleme. Aynı ad sonraki sürüm olur; o adda world yoksa yeni kilitli world açılır.
+Yükleme: main'e bilet isteği, `ticket["url"]` okunur (home; boşsa ilk URL; yalnızca `http` ya da `https` bir adres, ilk URL `https` ise `https`), bilet ile home'a yükleme. Aynı ad sonraki sürüm olur; o adda world yoksa yeni kilitli world açılır.
 
 Yayın:
 
 ```
- assemble.py <klasör> [--require-all] -> 5 kütüphaneyi kopyala -> make-meta.py çalıştır
+ assemble.py <klasör> [--require-all] [--check native.json] -> 5 kütüphaneyi kopyala -> make-meta.py çalıştır
+ pin-native.py <tag> -> native.json: Ansekai-Native sürümü ve kütüphanelerinin SHA-256'sı
  make-meta.py -> guid = md5(yol) -> yalnızca eksik .meta yaz (platforma göre plugin importer)
  make-asset-store.py <ref> <out> -> git archive | tar -x -> KEPT + .meta kopyala, Samples~ -> Samples,
                                     typst kılavuz -> Documentation/Ansekai Manual.pdf, her dosyada .meta var mı denetle
@@ -71,8 +72,9 @@ Yayın:
 
 | Durum | Nerede | Not |
 |---|---|---|
-| Pencere alanları `url_`, `game_id_`, `deploy_key_`, `name_`, `status_`, `sending_` | pencere nesnesinin belleği | pencere kapanınca kaybolur, EditorPrefs'tekiler hariç |
-| Kayıtlı alanlar | EditorPrefs, anahtar `ansekai.export.` + `Application.dataPath` hash'inin hex'i + `.` + ad | makineye ve projeye özel; deploy key dahil; projede değil, yani git'te değil |
+| Pencere alanları `url_`, `game_id_`, `deploy_key_`, `name_`, `status_`, `sending_` | pencere nesnesinin belleği | pencere kapanınca kaybolur, EditorPrefs ve SessionState'tekiler hariç |
+| Kayıtlı alanlar | EditorPrefs, anahtar `ansekai.export.` + `Application.dataPath` hash'inin hex'i + `.` + ad | makineye ve projeye özel; projede değil, yani git'te değil |
+| Deploy key | SessionState, editörün belleği | editör kapanana kadar; ortamın `ANSEKAI_DEPLOY_KEY` değişkeni doldurur |
 | `AnsekaiSync`'in sahne anahtarları `key_` | sahne dosyası (`unique_key` yazar, sahne kirli işaretlenir) | dışa aktarma sırasında sahneni değiştirir |
 | Kurulan world | `WorldFile` belleği (`bodies_`, `objects_`, `MemoryStream data_`) | her dışa aktarmada bir `WorldFile` |
 | World'ler ve sürümleri | sunucu veritabanı (bu modülün dışı) | |
@@ -96,7 +98,8 @@ Bu modülde hiç kilit yok. `SceneExport` Unity'nin ana thread'inde çalışır;
 
 - Güvendikleri: Unity sahnesi (her collider verisi), kullanıcının yazdığı URL, game id ve deploy key. Deploy key yalnızca pencereye yazılan URL'ye (`/api/worlds/ticket`) `Authorization: Bearer` olarak gider; home'a yüklemede bunun yerine bilet başlığı vardır.
 - Denetledikleri: `gather` içinde collider türleri ve bayrakları; convex en çok 256 nokta; mesh indeks sayısı 3'ün katı ve negatif indeks yok; heightfield dizi boyutu; hareket eden nesnenin boş olmayan anahtarı olmalı; arazi hareket edemez. Dosyanın asıl doğrulaması sunucudadır (`invalid_world` döner).
-- Deploy key makinede EditorPrefs içinde durur.
+- Deploy key yalnızca editörün belleğindedir.
+- Bir sürümün kütüphaneleri bayt bayt `tools~/native.json`'un söyledikleridir. İş akışının yazabilen işi paketten hiçbir şey çalıştırmaz.
 - Ad, sorguya `Uri.EscapeDataString` ile girer.
 
 ## 7. Performans sınırları

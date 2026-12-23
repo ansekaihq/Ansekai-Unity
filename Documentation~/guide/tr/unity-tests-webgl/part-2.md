@@ -118,6 +118,9 @@ Duran bir kutu, `Moving { key = "ball", mass = 2 }` ile dinamik bir küre ve `Mo
 #### `a_convex_has_at_most_256_points`
 257 noktalı `convex`, `ArgumentException` fırlatır. Sınır 256'dır.
 
+#### `a_world_only_goes_to_an_address_that_counts`, `a_world_whose_server_names_another_kind_of_address_stays_here`
+İyi ve kötü adreslerle `WorldUpload.server_of`, ve `ftp` bir home söyleyen `FakeServer`'a bir yükleme: `invalid_url`, yalnızca bilet istenmiştir.
+
 #### `a_deploy_key_that_writes_exports_a_world_and_a_new_export_is_its_next_version` (SkippableFact, async)
 Canlı bir test. Env `ANSEKAI_URL`, `ANSEKAI_GAME_ID`, `ANSEKAI_DEPLOY_KEY` değerlerini okur ve biri boşsa atlanır (`Skip.If`). Zemin kutusu, kapsül, küre, dışbükey rampa (6 nokta), heightfield ve hareketli bir top içeren bir world kurar, `WorldUpload.send(url, game, key, "Unity Arena", bytes)` ile yükler. Beklenen: `version 1`, `world.bodies 5`, engine `unity`, `world.locked` true. Bir sandık ekler ve tekrar yükler: `version 2` ve aynı `world.id`. Sonra yarıçapı NaN olan bir küreli world reddedilir; `WorldUploadException` fırlatılır ve `error` değeri `invalid_world`'dür. Son olarak yanlış bir anahtar `ansekai_dk_wrong` durum `401` verir. Yan etkiler: env değişkenlerinin gösterdiği sunucuya gerçekten bir world yazar (aynı ada sahip mevcut bir world'ün "sonraki sürümü" olur).
 
@@ -146,9 +149,6 @@ CI (`.github/workflows/ci.yml`), örnek kodun hâlâ derlendiğini denetlemek i�
 
 #### `class Object`
 `name`, static `Destroy`, `DontDestroyOnLoad`, `Instantiate<T>(original, position, rotation)` (orijinali döndürür) ve `==`, `!=`, `Equals`, `GetHashCode`. `==`'nin her zaman `true`, `!=`'nin `false` döndürdüğüne dikkat edin (stub, Unity'nin "yok edilmiş nesne null'a eşittir" davranışını modellemez).
-
-#### `static class Resources`
-`Load<T>(path)` null döndürür.
 
 #### `static class Debug`
 `LogError`, `LogWarning`, `LogException`: hiçbir şey yapmaz (no-op).
@@ -199,7 +199,7 @@ Unity'nin dil adlarının tam listesi, `Afrikaans`'tan `Unknown`'a kadar; böyle
 `KeyControl` (`isPressed`), `Keyboard` (static `current`, sekiz tuş alanı: W, A, S, D ve dört ok).
 
 #### `namespace UnityEditor`
-`PlayerSettings.Android.forceInternetPermission`; `SerializedProperty.stringValue`; `SerializedObject` (constructor, `FindProperty`, `ApplyModifiedProperties`); `MenuItem` özniteliği; `enum MessageType { None, Info }`; `EditorWindow : ScriptableObject` (`GetWindow<T>(bool, string)`, `Show`, `Repaint`); `EditorPrefs.GetString/SetString`; `EditorGUILayout` (`HelpBox`, `TextField`, `PasswordField`); `EditorGUI.DisabledScope` (bir `IDisposable`).
+`PlayerSettings.Android.forceInternetPermission`; `SerializedProperty.stringValue`; `SerializedObject` (constructor, `FindProperty`, `ApplyModifiedProperties`); `MenuItem` özniteliği; `enum MessageType { None, Info }`; `EditorWindow : ScriptableObject` (`GetWindow<T>(bool, string)`, `Show`, `Repaint`); `EditorPrefs.GetString/SetString/DeleteKey`; `SessionState.GetString/SetString`; `EditorGUILayout` (`HelpBox`, `TextField`, `PasswordField`); `EditorGUI.DisabledScope` (bir `IDisposable`).
 
 #### `namespace UnityEditor.Build` ve `UnityEditor.Build.Reporting`
 `BuildReport`, `IOrderedCallback` (`callbackOrder`), `IPreprocessBuildWithReport` (`OnPreprocessBuild(BuildReport)`). Android internet iznini ekleyen derleme adımında kullanılır (belirsiz: bunu kullanan tam sınıf bu parçada gösterilmiyor).
@@ -269,8 +269,8 @@ Asenkron bir çağrı başlatır. Bir `AbortController` üretir, `pending` için
 #### `commands` tablosu
 Her komut tek bir nesne alır. `command(name, args)` ile çağrılır.
 
-##### `start({url, gameKey, timeoutMs})`
-`Ansekai` istemcisini oluşturur. `fetch`'i sarar; böylece her istek `X-Ansekai-SDK: unity-webgl/<version>` başlığını taşır (`options.version` yoksa sürüm `dev`). Bu, oyun sahibinin WebGL derlemelerini Web SDK'dan ve diğer Unity platformlarından ayrı olarak kapatabilmesini sağlar. Verilmişse `options.storage` ve `options.fetch`'i geçirir. `known = undefined` yapar, `watch_session`'ı başlatır. `{version}` döndürür. `client` kullanan diğer her komuttan önce çağrılmalıdır; başka bir komut önce çağrılırsa bir JS TypeError fırlatır (host bunu bir `error` satırına çevirir). `start`'ı iki kez çağırmak, birincisini kapatmadan ikinci bir istemci oluşturur (belirsiz: bu fonksiyonda hiçbir temizlik yapılmıyor).
+##### `start({url, gameKey, timeoutMs, memoryOnly})`
+`Ansekai` istemcisini oluşturur. `fetch`'i sarar; böylece her istek `X-Ansekai-SDK: unity-webgl/<version>` başlığını taşır (`options.version` yoksa sürüm `dev`). Bu, oyun sahibinin WebGL derlemelerini Web SDK'dan ve diğer Unity platformlarından ayrı olarak kapatabilmesini sağlar. Verilmişse `options.storage` ve `options.fetch`'i geçirir; `memoryOnly` ile client onun yerine `memoryStorage()` alır ve önceki bir çalıştırmanın sayfada bıraktığı oturum silinir. `known = undefined` yapar, `watch_session`'ı başlatır. `{version}` döndürür. `client` kullanan diğer her komuttan önce çağrılmalıdır; başka bir komut önce çağrılırsa bir JS TypeError fırlatır (host bunu bir `error` satırına çevirir). `start`'ı iki kez çağırmak, birincisini kapatmadan ikinci bir istemci oluşturur (belirsiz: bu fonksiyonda hiçbir temizlik yapılmıyor).
 
 ##### `call({token, method, params})`
 Herhangi bir metodu adıyla `run` üzerinden çalıştırır. Özel durumlar: `auth.register`, `auth.login`, `auth.guest`, `auth.google` (`idToken` ile), `auth.upgrade` (`idToken` verilmişse Google, yoksa e-posta ve parola), `auth.logout`, `auth.me`; oda rotaları `rooms.create` (template, isteğe bağlı region ve data), `rooms.list` (isteğe bağlı template ve region), `rooms.current`, `rooms.regions`. Diğer hepsi `client.auth.call(method, toWire(input), false)` çağrısına gider; `false`, bir oyuncuya ihtiyaç olup olmadığına sunucunun karar vermesi demektir (yerel SDK gibi).
@@ -372,13 +372,16 @@ Köprüyü `version: "test"` ile oluşturur. stdin'den satır okur. Her satır `
 `WebGL~` içinde `npm test` ile çalıştırılır (`node --test test/*.test.mjs`). `Runtime/Plugins/WebGL/ansekai.jslib` dosyasını (`build.mjs` üretir) okur ve `node:vm` içinde çalıştırır.
 
 #### `load()`
-Sahteyi kurar: 1 MB'lık bir `HEAPU8`, `_malloc` (hiç serbest bırakmayan bir bump allocator), `_free` (işaretçileri `freed` içine kaydeder), `lengthBytesUTF8`, `stringToUTF8`, `UTF8ToString`, `mergeInto` (kütüphaneyi yakalar), `autoAddDeps`, `LibraryManager`, ayrıca Web SDK'nın ihtiyaç duyduğu tarayıcı global'leri. jslib'i çalıştırır ve `$AnsekaiBundle` ile `$AnsekaiHost`'u global olarak açığa çıkarır (Emscripten `$` adları için bunu yapar). `{library, heap, freed, text, read}` döndürür; `text` bir string'i heap'e yazar ve işaretçisini döndürür.
+Sahteyi kurar: 1 MB'lık bir `HEAPU8`, `_malloc` (hiç serbest bırakmayan bir bump allocator), `_free` (işaretçileri `freed` içine kaydeder), `lengthBytesUTF8`, `stringToUTF8`, `UTF8ToString`, `mergeInto` (kütüphaneyi yakalar), `autoAddDeps`, `LibraryManager`, ayrıca Web SDK'nın ihtiyaç duyduğu tarayıcı global'leri. jslib'i çalıştırır ve `$AnsekaiBundle` ile `$AnsekaiHost`'u global olarak açığa çıkarır (Emscripten `$` adları için bunu yapar). `load({full})`, `full()` true iken `_malloc`'a 0 verdirir, yeri kalmamış bir heap gibi. `{library, heap, freed, text, read}` döndürür; `text` bir string'i heap'e yazar ve işaretçisini döndürür.
 
 #### Test "the file is the one build.mjs makes, with the Web SDK inside"
 jslib `ansekai_web_command` ve `ansekai_web_take_size`'ı içerir, `//__BUNDLE__` yer tutucusu gitmiştir ve dosya 20000 karakterden uzundur.
 
 #### Test "a command goes in as JSON and comes back as JSON in the heap"
 `start`, `1.2.3` gibi bir sürüm metni döndürür; hiçbir şey yokken `poll` `0` işaretçisini döndürür; `http://127.0.0.1:1` adresine `data.get` için bir `call`, `token` değeri 7 ve `error` değeri `network_error` olan bir `result` olayıyla kendiliğinden biter.
+
+#### Test "an error of a command shows in the console and never reaches C#, a full heap gives no answer and stays as it is"
+Bilinmeyen bir komut ve bozuk JSON 0 döndürür ve `console.error`'a yazar; dolu bir heap ile `protocol` 0 döndürür ve heap'in hiçbir baytı değişmez.
 
 #### Test "text with letters outside ASCII crosses the heap whole"
 `çğış` oyun anahtarı geçer ve `protocol` hâlâ bir string döndürür.

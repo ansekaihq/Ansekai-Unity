@@ -41,7 +41,7 @@ Why tokens (NativeBackend): native code must never hold a managed C# object, bec
 The whole file is inside `#if !(UNITY_WEBGL && !UNITY_EDITOR)`: a WebGL build does not compile it. The class `NativeBackend` is `internal sealed` and implements `IBackend`. Every callback of the native library comes through `poll`, on the thread that polls. Static fields are shared by all clients: `pending_` (token -> `Pending`), `lock_` (one lock for all the dictionaries), `next_token_` (a counter, `++` under the lock), `session_listeners_`, `change_listeners_`, `room_listeners_`, `assigned_listeners_` (token -> game callback), and `open_` (every client that is open). The static delegate fields `callback_`, `session_callback_`, `change_callback_`, `room_callback_`, `assigned_callback_` hold the delegates the native library calls. They are kept in fields so the garbage collector never frees them while native code still has the pointer. Instance fields: `tokens_` (tokens of this client's waiting calls), `subscriptions_` and `rooms_` (native id -> token), `assigned_token_`, `session_token_`, `not_started_` (callbacks of calls that could not start), `client_` (the native client pointer; `IntPtr.Zero` after close).
 
 #### `NativeBackend(AnsekaiOptions options, string sdk)` (constructor)
-Makes the native client. It fills a `Native.Options` struct (after `ansekai_options_init` sets the defaults) with `timeout_ms`, `threads`, `insecure_tls` (as 1 or 0), and the strings `url`, `game_key`, `storage_path`, `ca_pem`, `sdk` converted to UTF-8 by `Utf8.alloc`. It calls `ansekai_create`, and frees all the strings in a `finally` (the native SDK copies what it keeps). If the result is zero it throws `ArgumentException("the url and the game key are needed")`. On success it adds itself to `open_` under the lock. Called by `AnsekaiClient.make_backend` with `SdkInfo.kName` ("unity").
+Makes the native client. It fills a `Native.Options` struct (after `ansekai_options_init` sets the defaults) with `timeout_ms`, `threads`, `insecure_tls` (as 1 or 0), and the strings `url`, `game_key`, `storage_path`, `ca_pem`, `sdk` converted to UTF-8 by `Utf8.alloc` (no `storage_path` with `memory_only`). It calls `ansekai_create`, and frees all the strings in a `finally` (the native SDK copies what it keeps). If the result is zero it throws `ArgumentException("the url and the game key are needed")`. On success it adds itself to `open_` under the lock. Called by `AnsekaiClient.make_backend` with `SdkInfo.kName` ("unity").
 
 #### `close_all()` (internal static)
 Copies `open_` under the lock, then disposes each client. Why: Enter Play Mode without a domain reload keeps static data, so a client the previous play run left open would still hold threads and callbacks. Called from `AnsekaiBehaviour` (see part 1) at startup.
@@ -140,7 +140,7 @@ Does nothing if already closed. Otherwise it calls `ansekai_destroy` (waiting ca
 Runs a callback inside try/catch and logs the exception with `AnsekaiLog.on_error`. Rule in the code comment: an exception must never go through the frames of native code.
 
 #### `on_room_event`, `on_assigned`, `on_change`, `on_session`, `on_result` (private static, `[MonoPInvokeCallback]`)
-The functions native code calls. `[MonoPInvokeCallback]` (from `MonoPInvokeCallbackAttribute.cs`) is needed for IL2CPP. Each finds the listener by the token under the lock (returns quietly if the token is gone, for example after unsubscribe), then reads the native struct with `Marshal.PtrToStructure`, builds the C# event object (`RoomEvent`, `RealtimeChange`, `SessionChange`), and calls the listener in try/catch. JSON values that fail to parse become `JsonValue.kNull`. `on_result` removes the pending entry first (so a result runs once), copies the body bytes when `pending.bytes` is true (strings and bytes are valid only until the callback returns), and builds an `AnsekaiResult` with request id, status, error, retry-after, body (or "null"), protocol and bytes.
+The functions native code calls. `[MonoPInvokeCallback]` (from `MonoPInvokeCallbackAttribute.cs`) is needed for IL2CPP. Each finds the listener by the token under the lock (returns quietly if the token is gone, for example after unsubscribe), then reads the native struct with `Marshal.PtrToStructure`, builds the C# event object (`RoomEvent`, `RealtimeChange`, `SessionChange`), and calls the listener in try/catch. JSON values that fail to parse become `JsonValue.kNull`. `on_result` removes the pending entry first (so a result runs once), copies the body bytes when `pending.bytes` is true (strings and bytes are valid only until the callback returns; an answer above 2 GB, or one the device has no memory for, ends with `out_of_memory` instead of an exception in native code), and builds an `AnsekaiResult` with request id, status, error, retry-after, body (or "null"), protocol and bytes.
 
 ### `Runtime/Core/Player.cs` — the signed-in player
 
@@ -272,13 +272,13 @@ SignedIn=1, SignedOut=2, SessionEnded=3 (error is "not_signed_in" or "token_expi
 #### `SyncShape` (enum): Capsule=0, Sphere=1, Box=2 (the shape the server checks moves with).
 #### `Quat` (struct): x, y, z, w; `identity`; `ToString`.
 #### `SyncOptions`
-Defaults: shape Capsule, radius 0.4, height 1, box (1,1,1), center zero, max_speed 0 (no speed check), step 0.3 (stairs this high are no wall), skin 0.08, position zero, rotation identity. `prefab` is what other clients make for it; `data` is JSON up to 1 KB. All places are on the server axes (y up, right handed, meters); AnsekaiSync converts Unity's axes.
+Defaults: shape Capsule, radius 0.4, height 1, box (1,1,1), center zero, max_speed 0 (no speed check), step 0.3 (stairs this high are no wall), skin 0.08, position zero, rotation identity. `prefab` is what other clients make for it; `data` is JSON up to 1 KB. All places are on the server axes (y up, right handed, meters); AnsekaiSync converts Unity's axes. Shape, max_speed, step and skin only count on servers up to Ansekai 1.18, on newer ones the template of the room says in the panel how a prefab is checked.
 #### `SyncPose` (struct)
 `position`, `rotation`, `velocity`. `from_json` reads `{position, rotation, velocity}`; a position may be `{"$v":[x,y,z]}` or a plain array; a rotation that is not an array becomes identity; w defaults to 1.
 
 ### `Runtime/Core/Timeline.cs` — smooth blending of snapshots
 #### `Timeline`
-Plain C#. Constructor `Timeline(count, kept_seconds = 1)`: throws for count <= 0; kept_seconds <= 0 becomes 1. `push(time, values)`: throws if values is null or too short; copies values; inserts in time order (an older one goes to its place); drops snapshots older than `newest - kept_seconds` but always keeps the two newest. `sample(time, output, angles = 0)`: false when empty; before the first or after the last snapshot returns that snapshot; otherwise blends the two around the time. Bit i of `angles` marks number i as an angle in radians and it turns the short way (`Math.IEEERemainder`); only the first 32 numbers can be marked. `clear()` empties it. The read-only property `count` is the number of values in every snapshot. `sample` also throws `ArgumentException` when `output` is null or shorter than `count`. Private struct `Snapshot` holds time and values.
+Plain C#. Constructor `Timeline(count, kept_seconds = 1)`: throws for count <= 0; kept_seconds <= 0 becomes 1. `push(time, values)`: throws if values is null or too short; drops a snapshot whose time is no finite number; copies values; inserts in time order (an older one goes to its place); drops snapshots older than `newest - kept_seconds` but always keeps the two newest. `sample(time, output, angles = 0)`: false when empty; before the first or after the last snapshot returns that snapshot, a time that is no number gives the last; otherwise blends the two around the time. Bit i of `angles` marks number i as an angle in radians and it turns the short way (`Math.IEEERemainder`); only the first 32 numbers can be marked. `clear()` empties it. The read-only property `count` is the number of values in every snapshot. `sample` also throws `ArgumentException` when `output` is null or shorter than `count`. Private struct `Snapshot` holds time and values.
 
 ### `Runtime/Core/Utf8.cs`
 `Utf8.alloc(text)` (null gives a zero pointer; else `StringToCoTaskMemUTF8`), `Utf8.free(pointer)` (ignores zero), `Utf8.read(pointer, size = -1)` (zero gives null; size -1 reads up to the closing zero). Whoever allocates must free.
@@ -295,7 +295,7 @@ What the browser's JavaScript gives C#: `command(name, args_json)` (returns JSON
 No native library runs in a browser, so the Web SDK does the work. Commands go out as JSON, events come back through `poll`. No locking: a browser build has one thread. Tokens are `int`.
 
 #### `WebGLBackend(bridge, options)`
-Throws `ArgumentException` if url or game key is empty. Sends the command "start" with `url`, `gameKey`, `timeoutMs`, and reads `version` (default "web"). Note: `storage_path`, `ca_pem`, `threads`, `insecure_tls` are not sent (a browser needs none of them).
+Throws `ArgumentException` if url or game key is empty. Sends the command "start" with `url`, `gameKey`, `timeoutMs`, `memoryOnly`, and reads `version` (default "web"). Note: `storage_path`, `ca_pem`, `threads`, `insecure_tls` are not sent (a browser needs none of them).
 
 #### `version()`, `ask(name, args)`
 `ask` sends one command and parses the answer (null answer gives `JsonValue.kNull`). Everything below uses it.
@@ -356,7 +356,7 @@ Reads `data["object"]` then switches on the event type:
 - Closed, Kicked, Lost, Failed: `end()`.
 
 #### `make(sync_object, data)` (private)
-Ignores objects already known. If `data["authority"]` is "server", the object is in the scene already: it finds it with `AnsekaiSync.placed(key)`, warns once if none ("export the scene again"), calls `bind_world`, and stores it (null if missing). Otherwise it finds the prefab by name with `AnsekaiBehaviour.find_prefab` (from Synced Prefabs or a Resources folder). Missing prefab: warns once and stores null. Else it instantiates the prefab at the pose (converted with `from_server_axes`), gets or adds an `AnsekaiSync` and calls `become_copy`.
+Ignores objects already known. If `data["authority"]` is "server", the object is in the scene already: it finds it with `AnsekaiSync.placed(key)`, warns once if none ("export the scene again"), calls `bind_world`, and stores it (null if missing). Otherwise it finds the prefab by name with `AnsekaiBehaviour.find_prefab` (only from Synced Prefabs). A name without a prefab, or a prefab without `AnsekaiSync` on its root, is not made: it warns how to add it and stores null. Else it instantiates the prefab at the pose (converted with `from_server_axes`), and calls `become_copy` on its `AnsekaiSync`. The warnings go through `warn(name, message)`: once for each name and for 16 names in a room (`kMaxMissing`), since other players choose the names.
 
 #### `end()` (private)
 Unsubscribes from the room, removes itself from `rooms_`, calls `room_ended()` on every live object (on a copy of the list), clears the map.
@@ -373,7 +373,7 @@ Unsubscribes from the room, removes itself from `rooms_`, calls `room_ended()` o
 | `SyncOptions.box` | (1,1,1) | default box size |
 | `SyncOptions.step` | 0.3 | stairs this high are no wall |
 | `SyncOptions.skin` | 0.08 | touching a wall this close is no hit |
-| `SyncOptions.max_speed` | 0 | 0 means no speed check |
+| `SyncOptions.max_speed` | 0 | 0 means no speed check, only counts on servers up to Ansekai 1.18 |
 | `SyncOptions.data` | up to 1 KB JSON | sent to other clients with the spawn |
 | `Room.render_time` delay | 0.1 s | default; used when delay <= 0 |
 | `Timeline` kept_seconds | 1 | default; <= 0 becomes 1; two newest always stay |

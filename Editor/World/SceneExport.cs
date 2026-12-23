@@ -12,7 +12,8 @@ namespace ansekai.editor
     // An object with AnsekaiSync of the authority Server goes in as an object that moves, with its key; one of a player stays out
     sealed class SceneExport : EditorWindow
     {
-        // The deploy key is a secret, it stays in the preferences of this machine and never in the project
+        // The deploy key is a secret: it stays in the memory of the editor until it closes, never in the project nor in the preferences, which are plain text
+        // on the disk. ANSEKAI_DEPLOY_KEY of the environment fills it in, the same as for the CLI
         const string kPrefix = "ansekai.export.";
         const int kMaxHeightfield = 2049;
 
@@ -35,7 +36,17 @@ namespace ansekai.editor
         {
             url_ = EditorPrefs.GetString(key("url"), "");
             game_id_ = EditorPrefs.GetString(key("game"), "");
-            deploy_key_ = EditorPrefs.GetString(key("deploy_key"), "");
+
+            // Earlier versions kept the deploy key in the preferences, it leaves them the first time
+            string kept = EditorPrefs.GetString(key("deploy_key"), "");
+
+            if (kept.Length > 0)
+            {
+                SessionState.SetString(key("deploy_key"), kept);
+                EditorPrefs.DeleteKey(key("deploy_key"));
+            }
+
+            deploy_key_ = SessionState.GetString(key("deploy_key"), Environment.GetEnvironmentVariable("ANSEKAI_DEPLOY_KEY") ?? "");
             name_ = EditorPrefs.GetString(key("name." + SceneManager.GetActiveScene().name), SceneManager.GetActiveScene().name);
         }
 
@@ -44,7 +55,7 @@ namespace ansekai.editor
             EditorGUILayout.HelpBox("The still colliders of the open scenes go to Worlds of the game. A world with this name gets the export as its next version, a template opens its rooms with it after its next publish.", MessageType.None);
             url_ = EditorGUILayout.TextField("Server", url_);
             game_id_ = EditorGUILayout.TextField("Game id", game_id_);
-            deploy_key_ = EditorGUILayout.PasswordField(new GUIContent("Deploy key", "A deploy key of the game that writes, from Settings > Deploy keys in the panel"), deploy_key_);
+            deploy_key_ = EditorGUILayout.PasswordField(new GUIContent("Deploy key", "A deploy key of the game that writes, from Settings > Deploy keys in the panel. It is kept until the editor closes, ANSEKAI_DEPLOY_KEY of the environment fills it in"), deploy_key_);
             name_ = EditorGUILayout.TextField("World", name_);
 
             using (new EditorGUI.DisabledScope(sending_ || string.IsNullOrEmpty(url_) || string.IsNullOrEmpty(game_id_) || string.IsNullOrEmpty(deploy_key_) || string.IsNullOrEmpty(name_)))
@@ -65,7 +76,7 @@ namespace ansekai.editor
         {
             EditorPrefs.SetString(key("url"), url_.Trim());
             EditorPrefs.SetString(key("game"), game_id_.Trim());
-            EditorPrefs.SetString(key("deploy_key"), deploy_key_.Trim());
+            SessionState.SetString(key("deploy_key"), deploy_key_.Trim());
             EditorPrefs.SetString(key("name." + SceneManager.GetActiveScene().name), name_.Trim());
 
             var skipped = new List<string>();
@@ -93,7 +104,7 @@ namespace ansekai.editor
             }
             catch (WorldUploadException error)
             {
-                status_ = error.status == 401 ? "The deploy key isn't one of this game that writes." : "The server refused it: " + error.Message;
+                status_ = error.status == 401 ? "The deploy key isn't one of this game that writes." : (error.status == 0 ? "It couldn't be sent: " : "The server refused it: ") + error.Message;
             }
             catch (Exception error)
             {
