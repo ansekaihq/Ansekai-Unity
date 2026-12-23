@@ -139,7 +139,7 @@ Bu modülde kendiliğinden toparlanacak bir şey yoktur: başarısız koşu yeni
 |---|---|
 | `SdkInfoTests.cs`, `JsonTests.cs` | hiçbir şey |
 | `TimelineTests.cs` | native karşılaştırma için `ANSEKAI_LIB` |
-| `ClientTests.cs`, `AsyncTests.cs` | `ANSEKAI_LIB`; bazıları ayrıca `ANSEKAI_URL`, `ANSEKAI_KEY`, `ANSEKAI_KEY_OFF` |
+| `ClientTests.cs` (tek başına çalışan `CloseAllTests` ile), `AsyncTests.cs` | `ANSEKAI_LIB`; bazıları ayrıca `ANSEKAI_URL`, `ANSEKAI_KEY`, `ANSEKAI_KEY_OFF` |
 | `AuthTests.cs`, `ModuleTests.cs`, `StorageTests.cs` | kütüphane + sunucu + anahtar |
 | `RoomTests.cs` | ayrıca sunucuda `unity_duel*`, `unity_pair` şablonları ve `ANSEKAI_TLS_URL`, `ANSEKAI_TLS_CA` |
 | `SyncTests.cs` | `ANSEKAI_SYNC_TEMPLATE`, `ANSEKAI_SYNC_OBJECTS_TEMPLATE` |

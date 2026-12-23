@@ -204,7 +204,17 @@ public class ClientTests
         // One started after the close has no poll to end it, it is cancelled at once
         Assert.True(client.call_async("data.get", "{\"key\":\"x\"}").IsCanceled);
     }
+}
 
+// close_all closes every client of the process, the clients of the tests that run beside it too: this one runs alone, after the others
+[CollectionDefinition("Every client", DisableParallelization = true)]
+public class EveryClientCollection
+{
+}
+
+[Collection("Every client")]
+public class CloseAllTests
+{
     [SkippableFact]
     public void a_new_run_closes_the_clients_the_last_one_left_open()
     {

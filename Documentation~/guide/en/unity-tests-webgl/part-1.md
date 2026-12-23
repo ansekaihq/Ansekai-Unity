@@ -277,8 +277,8 @@ Starts a call to a silent address, `Dispose()`, then `poll()` returns 0 and the 
 #### `a_disposed_client_cancels_the_tasks_that_wait`
 A `call_async` Task is canceled (`IsCanceled`) by `Dispose`, and a `call_async` started after the close is canceled at once.
 
-#### `a_new_run_closes_the_clients_the_last_one_left_open`
-`NativeBackend.close_all()` cancels the waiting Task and stops its polling; a later `Dispose()` of the same client is fine. This imitates the Unity component when Play starts without a domain reload (static state survives there).
+#### `a_new_run_closes_the_clients_the_last_one_left_open` (class `CloseAllTests`)
+It lives in its own class in the collection `"Every client"` (`EveryClientCollection`, `DisableParallelization = true`), so xUnit runs it alone after the other classes. `close_all()` closes every client of the process, not only the one of this test: while it ran beside the other classes it closed their clients too, their waiting calls were dropped without a callback and they timed out (a room test about 1 run in 8). `NativeBackend.close_all()` cancels the waiting Task and stops its polling; a later `Dispose()` of the same client is fine. This imitates the Unity component when Play starts without a domain reload (static state survives there).
 
 ### `Tests~/Core.Tests/AsyncTests.cs` — the `Task` twins of every call
 

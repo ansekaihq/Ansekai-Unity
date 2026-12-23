@@ -139,7 +139,7 @@ There is nothing to recover in this module itself: a failed run is run again. Se
 |---|---|
 | `SdkInfoTests.cs`, `JsonTests.cs` | nothing |
 | `TimelineTests.cs` | `ANSEKAI_LIB` for the native comparison |
-| `ClientTests.cs`, `AsyncTests.cs` | `ANSEKAI_LIB`; some also `ANSEKAI_URL`, `ANSEKAI_KEY`, `ANSEKAI_KEY_OFF` |
+| `ClientTests.cs` (with `CloseAllTests`, which runs alone), `AsyncTests.cs` | `ANSEKAI_LIB`; some also `ANSEKAI_URL`, `ANSEKAI_KEY`, `ANSEKAI_KEY_OFF` |
 | `AuthTests.cs`, `ModuleTests.cs`, `StorageTests.cs` | library + server + key |
 | `RoomTests.cs` | plus server templates `unity_duel*`, `unity_pair`, and `ANSEKAI_TLS_URL`, `ANSEKAI_TLS_CA` |
 | `SyncTests.cs` | `ANSEKAI_SYNC_TEMPLATE`, `ANSEKAI_SYNC_OBJECTS_TEMPLATE` |

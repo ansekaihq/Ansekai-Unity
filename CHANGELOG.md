@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Tests: the test of `close_all` runs alone, after the others. It closed the clients of the tests that ran beside it, and a room test failed about 1 run in 8.
+
 ## 1.4.0
 
 - On Ansekai-Native 1.4.0 and, in a WebGL build, @ansekai/web 1.3.0.

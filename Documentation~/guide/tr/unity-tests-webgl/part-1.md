@@ -277,8 +277,8 @@ Sessiz bir adrese çağrı başlatılır, `Dispose()` yapılır, sonra `poll()` 
 #### `a_disposed_client_cancels_the_tasks_that_wait`
 Bir `call_async` Task'i `Dispose` ile iptal edilir (`IsCanceled`) ve kapanıştan sonra başlatılan bir `call_async` hemen iptal edilir.
 
-#### `a_new_run_closes_the_clients_the_last_one_left_open`
-`NativeBackend.close_all()` bekleyen Task'i iptal eder ve onun poll işlemini durdurur; aynı istemcinin sonraki bir `Dispose()` çağrısı sorun çıkarmaz. Bu, Play domain reload olmadan başladığında Unity bileşenini taklit eder (statik durum orada hayatta kalır).
+#### `a_new_run_closes_the_clients_the_last_one_left_open` (`CloseAllTests` sınıfı)
+Kendi sınıfında, `"Every client"` koleksiyonundadır (`EveryClientCollection`, `DisableParallelization = true`), bu yüzden xUnit onu diğer sınıflardan sonra tek başına çalıştırır. `close_all()` yalnızca bu testin değil, süreçteki her istemciyi kapatır: diğer sınıflarla yan yana çalışırken onların istemcilerini de kapatıyordu, bekleyen çağrıları callback olmadan düşüyor ve zaman aşımına uğruyorlardı (bir oda testi yaklaşık 8 koşuda 1). `NativeBackend.close_all()` bekleyen Task'i iptal eder ve onun poll işlemini durdurur; aynı istemcinin sonraki bir `Dispose()` çağrısı sorun çıkarmaz. Bu, Play domain reload olmadan başladığında Unity bileşenini taklit eder (statik durum orada hayatta kalır).
 
 ### `Tests~/Core.Tests/AsyncTests.cs` — her çağrının `Task` ikizleri
 
