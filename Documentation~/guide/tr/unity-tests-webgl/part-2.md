@@ -360,7 +360,7 @@ Tüm olayları alır (`splice`) ve `{events}` döndürür; boşsa `null` döndü
 
 ### `WebGL~/entry.mjs` — jslib'in paketlediği şey
 
-`@ansekai/web` ve `createBridge`'i içe aktarır. `createBridge(web, { version: __WEB_VERSION__, ...options })` döndüren `make(options)` fonksiyonunu dışa aktarır. `__WEB_VERSION__`, esbuild'in derleme zamanında değiştirdiği bir sabittir (`build.mjs` ile, bu parçanın bir parçası değil); yani Web SDK sürümünü adlandırır (bağımlılık `package.json` içinde `@ansekai/web` 1.3.0'dır). jslib, tek bir istemci için `make()` çağırır.
+`@ansekai/web` ve `createBridge`'i içe aktarır. `createBridge(web, { version: __WEB_VERSION__, ...options })` döndüren `make(options)` fonksiyonunu dışa aktarır. `__WEB_VERSION__`, esbuild'in derleme zamanında değiştirdiği bir sabittir (`build.mjs` ile, bu parçanın bir parçası değil); yani Web SDK sürümünü adlandırır (bağımlılık `package.json` içinde `@ansekai/web` 1.3.1'dır). jslib, tek bir istemci için `make()` çağırır.
 
 ### `WebGL~/test/host.mjs` — stdin/stdout süreci olarak köprü
 
@@ -421,7 +421,7 @@ Bunu da `npm test` çalıştırır. `page()`, cevaplarını testin teker teker b
 | Başlık `X-Ansekai-SDK` | `unity-webgl/<version>` | Her HTTP çağrısında SDK'yı adlandırır |
 | Oda render gecikmesi varsayılanı | 0.1 | `delay` 0'dan büyük değilse kullanılır |
 | `Mathf.Rad2Deg` | 57.29578f | Stub sabiti |
-| Web SDK sürümü | 1.3.0 (`package.json`) | jslib içine paketlenir |
+| Web SDK sürümü | 1.3.1 (`package.json`) | jslib içine paketlenir |
 | jslib boyut denetimi | 20000 karakterden fazla | Sağlık denetimi (sanity check) |
 | Sahte heap | 1 MB (`1 << 20`) | `jslib.test.mjs` içindeki heap |
 

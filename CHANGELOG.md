@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.1
 
 - Changed: **a synced object of another player is only made from Synced Prefabs of AnsekaiBehaviour**, a prefab in a `Resources` folder is no longer found by its name. Add every prefab your players sync to that list, the ones in `Resources` too. The prefab needs AnsekaiSync on its root, it is no longer added to one that has none. A name that isn't in the list is not drawn and the console says how to add it, once for each name and for 16 names in a room.
 - Changed: the shape, the speed, the step and the skin a prefab is checked with are set in the panel, for the prefab in the template of the room; one the template doesn't name is a capsule of 0.4 and 1 m that goes 10 meters a second at most. The fields of AnsekaiSync and of `SyncOptions` only count on servers up to Ansekai 1.18.
@@ -16,6 +16,7 @@
 - Fixed: `Timeline` drops a snapshot whose time is no number and a number JSON has no text for is written as `null`.
 - Release: the package takes the release of Ansekai-Native that `tools~/native.json` names and checks every library against its SHA-256, `tools~/pin-native.py` writes that file. The job that publishes runs nothing of the package, packages of npm run no install scripts and the actions are named by their commit.
 - Tests: the test of `close_all` runs alone, after the others. It closed the clients of the tests that ran beside it, and a room test failed about 1 run in 8.
+- On Ansekai-Native 1.4.1 and, in a WebGL build, @ansekai/web 1.3.1.
 
 ## 1.4.0
 

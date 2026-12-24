@@ -360,7 +360,7 @@ Takes all events (`splice`) and returns `{events}` or `null` when empty.
 
 ### `WebGL~/entry.mjs` — what the jslib bundles
 
-Imports `@ansekai/web` and `createBridge`. Exports `make(options)` which returns `createBridge(web, { version: __WEB_VERSION__, ...options })`. `__WEB_VERSION__` is a constant esbuild replaces at build time (by `build.mjs`, not part of this chunk), so it names the Web SDK version (the dependency is `@ansekai/web` 1.3.0 in `package.json`). The jslib calls `make()` for one client.
+Imports `@ansekai/web` and `createBridge`. Exports `make(options)` which returns `createBridge(web, { version: __WEB_VERSION__, ...options })`. `__WEB_VERSION__` is a constant esbuild replaces at build time (by `build.mjs`, not part of this chunk), so it names the Web SDK version (the dependency is `@ansekai/web` 1.3.1 in `package.json`). The jslib calls `make()` for one client.
 
 ### `WebGL~/test/host.mjs` — the bridge as a stdin/stdout process
 
@@ -421,7 +421,7 @@ Also run by `npm test`. `page()` makes a bridge on the real Web SDK with a fetch
 | Header `X-Ansekai-SDK` | `unity-webgl/<version>` | Names the SDK on every HTTP call |
 | Room render delay default | 0.1 | Used when `delay` is not above 0 |
 | `Mathf.Rad2Deg` | 57.29578f | Stub constant |
-| Web SDK version | 1.3.0 (`package.json`) | Bundled into the jslib |
+| Web SDK version | 1.3.1 (`package.json`) | Bundled into the jslib |
 | jslib size check | over 20000 chars | Sanity check |
 | Fake heap | 1 MB (`1 << 20`) | Heap in `jslib.test.mjs` |
 
