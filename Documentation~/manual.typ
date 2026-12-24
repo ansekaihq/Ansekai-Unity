@@ -162,7 +162,7 @@ else
 }
 ```
 
-Common error codes are listed in `ErrorCodes`, for example `not_signed_in`, `network_error`, `timeout`, `rate_limited` and `aborted`.
+Common error codes are listed in `ErrorCodes`, for example `not_signed_in`, `network_error`, `connection_lost`, `timeout`, `rate_limited` and `aborted`. After `network_error` no server ran the call. After `connection_lost` and `timeout` a server may have run it, so read what is there before you repeat a write like `data.increment`.
 
 == Cancelling
 
@@ -423,6 +423,7 @@ All types are in the `ansekai` namespace.
 - *`method_disabled`*: the sign-in method is off in *Auth*.
 - *`not_signed_in`*: the call needs a player. Sign in, or create a guest, first.
 - *`network_error` or `timeout`*: the device cannot reach the server. Check the url and the connection.
+- *`connection_lost`*: the connection broke after a call left. The server may have run it, read the value before you send the write again.
 - *Callbacks never run*: the client is not polled. Use an AnsekaiBehaviour, or call `client.poll()` every frame.
 - *The game freezes*: a task is blocked with `Wait()` or `.Result` on the main thread. Use `await`.
 

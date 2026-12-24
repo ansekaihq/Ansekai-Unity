@@ -241,7 +241,7 @@ Eşzamanlanan (synced) bir nesne mesajını kopyalar ve `position`'ı bir triple
 - `moving` — `Map` token -> süren aktarımlar için `{done, total}`.
 - `rooms` — `Map` handle -> `{room, stops}`.
 - `subscriptions` — `Map` id -> bir gerçek zamanlı aboneliği durduran fonksiyon.
-- `client`, `counter` (abonelik kimlikleri ve oda handle'ları için ortak sayaç), `known` (en son bildirilen oyuncu), `ending` (oturumu sonlandıran hata kodu).
+- `client`, `counter` (abonelik id'leri ve oda tutamaçları için ortak sayaç), `known` (en son söylenen oyuncu), `leaving` (oyunun yoldaki çıkışları), `ended` (sunucunun bitirdiği oturumun olayı, onu duyan çağrı nedenini söyleyene kadar), `unwatch` (oturumu dinlemeyi durdurur).
 
 İç fonksiyonlar:
 
@@ -254,17 +254,20 @@ Tersi: bir `Vector3` `{ $v: [x,y,z] }` olur; diziler ve nesneler dolaşılır. C
 ##### `failure(error)`
 Hatayı bir sonucun parçası yapar. Bir `AnsekaiError` `{error: code, status, retryAfter}` verir; başka her şey `{error: "network_error", status: 0, retryAfter: 0}` verir.
 
-##### `settle(token, outcome)`
-Bir çağrıyı bitirir. Onun `moving` kaydını siler. `pending.delete(token)` false ise (zaten bitmiş, örneğin iptal edilmiş) hiçbir şey yapmaz; böylece bir çağrı iki kez rapor etmez. Aksi halde `{t:"result", token, status:200, retryAfter:0, error:null, body:"null", protocol:"", ...outcome}` iter.
+##### `settle(token, controller, outcome)`
+Bir çağrıyı bitirir. `pending`, token için başka bir controller tutuyorsa ya da hiç tutmuyorsa hiçbir şey yapmaz: çağrı çoktan bitmiştir ya da kapanmış bir client'a aittir. Böylece bir çağrı asla iki kez bildirilmez ve geç gelen bir cevap başka bir çağrıya ulaşmaz. Aksi halde token'ı `pending` ve `moving`'den çıkarır ve `{t:"result", token, status:200, retryAfter:0, error:null, body:"null", protocol:"", ...outcome}` ekler.
 
 ##### `run(token, work)`
-Asenkron bir çağrı başlatır. Bir `AbortController` üretir, `pending` içine koyar, `work(signal)` çağırır. Başarıda `body`'yi JSON olarak (undefined için `null`) settle eder. Hatada: `not_signed_in` ya da `token_expired` kodlu bir `AnsekaiError` ise `ending`'i o koda ayarlar (böylece oturum izleyicisi oturumun çıkışla değil hatayla bittiğini bilir), sonra `failure(error)` ile settle eder.
+Asenkron bir çağrı başlatır. Bir `AbortController` yapar, `pending`'e koyar, `work(signal, running)` çağırır; `running()` çağrının hâlâ sayılıp sayılmadığını söyler, böylece durdurulan bir indirme bayt tutmaz. Başarıda `body`'yi JSON olarak yerleştirir (undefined için `null`). Hatada: `not_signed_in` ya da `token_expired`, `ended` içindeki olaya yazılır, sonra `failure(error)` ile biter.
+
+##### `stop(token, controller)`
+Bir çağrıyı durdurur ve `aborted` ile bitirir, `cancel` ve `cancel_match` için.
 
 ##### `player_of(player)`
 `{id, email}` ya da `null`.
 
 ##### `watch_session()`
-`client.auth.onChange` kaydeder. Web SDK kimin oturum açtığını söyler, değişimin nedenini söylemez; bu yüzden köprü nedeni önceki oyuncu olan `known`'dan çıkarır: `before` undefined ise bu ilk çağrıdır (kaydedilmiş oturum), yok sayılır; kimse yoktan biri olursa `signedIn`; biri varken kimse kalmazsa `ending` ayarlıysa `ended`, değilse `signedOut`; misafirden misafir olmayana geçiş `upgraded`. `{t:"session", reason, player, error}` iter (error yalnızca `ended` için) ve `ending`'i sıfırlar.
+`client.auth.onChange`'i kaydeder. Web SDK kimin girdiğini söyler, neden değiştiğini değil; köprü nedeni önceki oyuncu `known`'dan çıkarır: `before` undefined ise bu ilk çağrıdır (kayıtlı oturum), yok sayılır; kimse yokken biri = `signedIn`; biri varken kimse = oyunun bir çıkışı yoldaysa (`leaving`) `signedOut`, değilse `ended`; misafirken misafir olmayan = `upgraded`. `{t:"session", reason, player, error}` ekler. `ended`'in hatası, bitişi duyan çağrı hangisi olduğunu söyleyene kadar `not_signed_in`'dir, bu bir sonraki poll'dan önce olur.
 
 #### `commands` tablosu
 Her komut tek bir nesne alır. `command(name, args)` ile çağrılır.
@@ -304,6 +307,7 @@ Eşleştirme (matchmaking): abort sinyaliyle `client.rooms.match(...)` çalışt
 
 ##### `join({token, roomId, binary})`
 Bir odaya katılır. Hemen `{handle}` döndürür. Katılım bitince `message`, `state`, `closed`, `kicked`, `lost`, `syncSpawned`, `syncDespawned`, `syncCorrected`, `syncAuthority` olaylarını dinler ve `kRoomEvent` numaralarını kullanarak `{t:"room", token, handle, type, data, error}` biçiminde `room` olayları iter; sonra `{info, players}` ile `joined` iter. Başarısız bir katılım hata koduyla `failed` iter. Biçim `binary` ya da `json`'dur.
+Katılırken oyunun bıraktığı bir oda gelir gelmez terk edilir ve ondan hiçbir şey söylenmez.
 
 ##### `room_send({token, handle, message})`
 `run` ile bir mesaj gönderir. Oda henüz katılınmamışsa `aborted` ile başarısız olur.
@@ -334,6 +338,7 @@ O token için `put` ile kaydedilmiş baytları alır (yoksa boş), siler, `movin
 
 ##### `download({token, id, offset, length})`
 Dosya bilgisini alır (yoksa `file_not_found` 404), aralığı hesaplar (dosya boyutuna kırpılır, `length > 0` onu sınırlar), sonra `kChunk` parçalarıyla okur ve her turda `signal.aborted`'ı denetler. Boş bir parça `storage_failed` ile başarısız olur. Baytlar `take` için `bytes` içinde saklanır; sonuç gövdesi `null`'dır. İlerleme `moving` içindedir.
+Durdurulan bir indirmenin baytları atılır.
 
 ##### `progress({token})`
 `{running, done, total}` döndürür. `running` yalnızca çağrı bekleyen (pending) durumdayken true'dur.
@@ -342,7 +347,7 @@ Dosya bilgisini alır (yoksa `file_not_found` 404), aralığı hesaplar (dosya b
 Her zaman `unsupported_on_webgl` ile başarısız olur (disk gerektiren özellikler için).
 
 ##### `close()`
-Tüm odalardan ayrılır, abonelikleri durdurur ve temizler, `assigned`'ı kapatır, istemciyi kapatır ve `null` yapar.
+Bütün odalardan ayrılır, yoldaki her çağrıyı durdurur, abonelikleri durdurur, `assigned`'ı kapatır, oturumu izlemeyi bırakır, client'ı kapatır ve `null` yapar. Sonra `events`, `pending`, `bytes` ve `moving`'i boşaltır: köprü sayfanın her client'ına hizmet eder ve biri için sorulan diğerine bir şey söylemez.
 
 ##### `poll()`
 Tüm olayları alır (`splice`) ve `{events}` döndürür; boşsa `null` döndürür.
@@ -391,6 +396,15 @@ Bilinmeyen bir komut ve bozuk JSON 0 döndürür ve `console.error`'a yazar; dol
 
 Burada test edilen jslib dışa aktarımları: `ansekai_web_command`, `ansekai_web_put`, `ansekai_web_take_size`, `ansekai_web_take`, `ansekai_web_free`.
 
+### `WebGL~/test/bridge.test.mjs` — geç gelen cevaplar
+
+Bunu da `npm test` çalıştırır. `page()`, cevaplarını testin teker teker bıraktığı (`next(path)`) bir fetch ile gerçek Web SDK üzerinde bir köprü yapar, `guest` birini içeri alır.
+
+- Kapanan bir client'ın cevabı, ikisi de aynı token'ı kullansa bile ondan sonrakine ulaşmaz ve baytları gider.
+- Durdurulan bir indirme bayt ve ilerleme bırakmaz.
+- Sunucunun bitirdiği oturum hatasıyla `ended`, oyunun çıkış yaptığı `signedOut` olarak gelir.
+- Katılırken oyunun bıraktığı bir oda terk edilir.
+
 ## Ayarlar, sabitler ve sınırlar
 
 | Ad | Değer | Anlamı |
@@ -418,7 +432,7 @@ Burada test edilen jslib dışa aktarımları: `ansekai_web_command`, `ansekai_w
 - `ANSEKAI_NODE` ayarlıyken `HostBridge.node()` asla PATH'e geri dönmez.
 - Aynı token için `put`, `upload` komutundan önce gelmelidir; `download` baytları, sonuç geldikten sonra `take` ile alınmalıdır ve `take` onları siler.
 - Token'ları C# seçer. Çalışan bir çağrının token'ını yeniden kullanmak, onların `pending`/`bytes` kayıtlarını birbirine karıştırır.
-- `cancel` hemen `aborted` ile settle eder; geç gelen gerçek sonuç düşürülür, çünkü `settle` `pending`'i denetler.
+- `cancel` hemen `aborted` ile bitirir; geç gelen gerçek sonuç, `settle` `pending` içindeki controller'ı karşılaştırdığı için atılır.
 - Katılımı henüz bitmemiş bir odada `room_send` `aborted` ile başarısız olur; `sync_*` `room_not_found` ile başarısız olur.
 - `kRoomEvent`, `kSession` numaraları C# tarafıyla eşleşmelidir (C# dosyaları başka bir parçadadır).
 - `__WEB_VERSION__` yalnızca bundle içinde vardır; `entry.mjs`'i doğrudan node'da çalıştırmak başarısız olur.

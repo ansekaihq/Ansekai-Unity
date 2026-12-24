@@ -81,7 +81,7 @@ C# -> `ansekai.jslib` (Emscripten işaretçileri ve metinleri) -> `createBridge`
 | Sunucu verisi (hesaplar, odalar, dosyalar, world'ler, cache) | test sunucusu, veritabanı ve Kura | koşudan uzun yaşar; testler `unique(...)` adlar kullanır ve yaptıklarını siler |
 | Oyuncu oturumu | bellek, ya da `storage_path` / `ANSEKAI_STORAGE_FILE` verilmişse JSON dosyası | geçici dosya, `finally` içinde silinir |
 | İndirme devam durumu | hedefin yanında `<target>.part` ve `<target>.part.etag` | indirme bitene kadar |
-| Köprü durumu (`events`, `pending`, `bytes`, `moving`, `rooms`, `subscriptions`, `client`, `counter`, `known`, `ending`) | node sürecinin (ya da tarayıcının) belleği | köprü başına; `close()` ya da süreç sonunda gider |
+| Köprü durumu (`events`, `pending`, `bytes`, `moving`, `rooms`, `subscriptions`, `client`, `counter`, `known`, `leaving`, `ended`) | node sürecinin (ya da tarayıcının) belleği | köprü başına; `close()` ya da süreç sonunda gider |
 | `HostBridge` | bir `Process` + `lock_` | `WebClient` başına; `Dispose` bitirir |
 | `ansekai.jslib` | üretilmiş dosya `Runtime/Plugins/WebGL/ansekai.jslib` | `npm run build` ile yeniden yapılır |
 | `obj/`, `bin/` | MSBuild çıktısı | yeniden üretilir, elle düzenlenmez |
@@ -112,7 +112,7 @@ Bu modül veritabanına kendisi dokunmaz; sadece veritabanı olan bir sunucuyla 
 | Köprü komutu başarısız | host `{error: ...}` cevaplar; `HostBridge` exception atar |
 | İndirme yarıda kesildi | `.part` + `.part.etag` kalır; sonraki `download_file` devam eder |
 | WebGL disk ister | `unsupported_on_webgl` |
-| Sunucuda oturum düştü | köprü `ending` kaydeder (`not_signed_in` ya da `token_expired`) ve oturum olayı `signedOut` değil `ended` der |
+| Sunucuda oturum düştü | oyunun yolda bir çıkışı yoktur, bu yüzden oturum olayı, onu duyan çağrının hatasıyla `signedOut` değil `ended` der |
 
 Bu modülde kendiliğinden toparlanacak bir şey yoktur: başarısız koşu yeniden koşulur. Çöken bir testten kalan sunucu verisi zararsızdır, çünkü adlar benzersizdir.
 

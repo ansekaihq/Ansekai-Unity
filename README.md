@@ -56,6 +56,8 @@ var saved = await client.data.set_async("hero", hero);          // or a Task
 
 A failed call is a result, not an exception: `ok`, `error` (a code like `version_conflict` or `not_signed_in`) and `value`. A `CancellationToken` stops a call while it runs.
 
+A call that got no answer has `status` 0. After `network_error` no server ran it, after `connection_lost` and `timeout` one may have: read what is there before a write like `data.increment` goes again, the SDK never repeats one by itself. A callback may dispose the client or load another scene.
+
 | Module | Through |
 | --- | --- |
 | Accounts and guests | `client.auth`: `register`, `login`, `guest`, `upgrade`, `google`, `upgrade_google`, `logout`, `me`, the signed in `player` and `on_session` for every change of it |

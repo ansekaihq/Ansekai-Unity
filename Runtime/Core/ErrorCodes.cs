@@ -14,7 +14,12 @@ namespace ansekai
         public const string kSdkOff = "sdk_off";
         public const string kRateLimited = "rate_limited";
         public const string kServerError = "server_error";
+
+        // No server ran the call, it can go again. In a WebGL build a browser doesn't say why a call over HTTP failed, a write may have run there
         public const string kNetworkError = "network_error";
+
+        // The call left and no answer came, the server may have run it: read what is there before a write like an increment goes again
+        public const string kConnectionLost = "connection_lost";
         public const string kTimeout = "timeout";
         public const string kCertificateError = "certificate_error";
         public const string kTlsError = "tls_error";

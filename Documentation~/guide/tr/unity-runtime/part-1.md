@@ -195,12 +195,13 @@ Bir çağrıyı durdurur; callback'i `aborted` ile çalışır.
 
 #### `poll()`
 Biten işlerin callback'lerini çalıştırır, kaç tane olduğunu döndürür. Karede bir kez yeterlidir. `AnsekaiBehaviour.Update` çağırır; client'ı kendin oluşturursan çağırmak zorundasın.
+Her callback client'ı `Dispose` edebilir: arkasındaki callback'ler o zaman atılır.
 
 #### `protocol(module)`
 Bir modülün şu an kullandığı bağlantı: "http", "websocket", "webtransport", "tcp" ya da "udp".
 
 #### `Dispose()`
-Backend'i dispose eder.
+Backend'i kapatır. Bir callback içinde de olur, başka bir sahne yükleyen biri gibi.
 
 ### `Runtime/Core/AnsekaiLog.cs` — SDK hatalarının gittiği yer
 
@@ -228,7 +229,7 @@ O dosyayı siler, `keep_session_`'ı kapatan bir oyun için.
 ### `Runtime/Core/ErrorCodes.cs` — hata kodu metinleri
 
 #### `ErrorCodes` (statik sınıf) sabitleri
-Aşağıdaki sabitler tablosunda listelenir. `AnsekaiResult.error` içindeki kodlardır: bazıları sunucudan gelir, bazılarını SDK status 0 ile üretir (`network_error`, `timeout`, `certificate_error`, `tls_error`, `aborted`, `cannot_start`). Bu chunk içinde yalnızca `kNoContent` kullanılır (`Content.load` içinde).
+Aşağıdaki sabitler tablosunda listelidir. `AnsekaiResult.error` içindeki kodlardır: bazıları sunucudan gelir, bazılarını SDK status 0 ile yapar (`network_error`, `connection_lost`, `timeout`, `certificate_error`, `tls_error`, `aborted`, `cannot_start`). `network_error`'dan sonra hiçbir sunucu çağrıyı çalıştırmamıştır, `connection_lost` ve `timeout`'tan sonra çalıştırmış olabilir: bir yazma yeniden gitmeden önce orada olanı okuyun. Bu parçada yalnızca `kNoContent` kullanılır (`Content.load` içinde).
 
 ### `Runtime/Core/JsonValue.cs` — küçük bir JSON kütüphanesi
 
@@ -451,7 +452,8 @@ iOS player'da `"__Internal"` (native SDK uygulamaya bağlanır), diğerlerinde `
 | `kSdkOff` | sdk_off | (belirsiz: oyun için SDK erişimi kapalı, sunucudan gelir) |
 | `kRateLimited` | rate_limited | `retry_after` saniye bekle |
 | `kServerError` | server_error | Sunucu başarısız oldu |
-| `kNetworkError` | network_error | Cevap yok, status 0 |
+| `kNetworkError` | network_error | Hiçbir sunucu çağrıyı çalıştırmadı, status 0 |
+| `kConnectionLost` | connection_lost | Gitti, cevaptan önce bağlantı koptu: çalışmış olabilir |
 | `kTimeout` | timeout | Çağrı çok uzun sürdü |
 | `kCertificateError` | certificate_error | Sertifika kontrolü başarısız |
 | `kTlsError` | tls_error | TLS başarısız |

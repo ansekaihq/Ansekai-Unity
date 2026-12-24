@@ -22,8 +22,10 @@ namespace ansekai
         readonly string version_;
         Action<SessionChange> session_listener_;
         Action<string> assigned_listener_;
-        int next_token_;
         bool closed_;
+
+        // One bridge serves the page, so the clients that come after each other never share a number: a late answer of one that closed is nobody's
+        static int next_token_;
 
         public WebGLBackend(IWebBridge bridge, AnsekaiOptions options)
         {
@@ -103,6 +105,11 @@ namespace ansekai
 
                 foreach (var done in failed)
                 {
+                    if (closed_)
+                    {
+                        return ran;
+                    }
+
                     run(() => done(new AnsekaiResult(0, 0, ErrorCodes.kCannotStart, 0, "null", "")));
                     ran++;
                 }
@@ -115,8 +122,14 @@ namespace ansekai
 
             var batch = ask("poll")["events"];
 
+            // Any callback may close the client, what waits behind it is dropped then
             foreach (var item in batch.items())
             {
+                if (closed_)
+                {
+                    return ran;
+                }
+
                 dispatch(item);
                 ran++;
             }

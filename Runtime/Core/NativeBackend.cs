@@ -35,6 +35,8 @@ namespace ansekai
         long assigned_token_;
         readonly List<Action<AnsekaiResult>> not_started_ = new List<Action<AnsekaiResult>>();
         IntPtr client_;
+        int polling_;
+        IntPtr ending_; // Closed by a callback of its own poll, it goes when the poll is over
         long session_token_;
 
         public NativeBackend(AnsekaiOptions options, string sdk)
@@ -203,12 +205,41 @@ namespace ansekai
                 not_started_.Clear();
             }
 
+            int ran = 0;
+
+            // Any of them may close the client, what waits behind it is dropped then
             foreach (var done in failed)
             {
+                if (client_ == IntPtr.Zero)
+                {
+                    return ran;
+                }
+
                 run(done, new AnsekaiResult(0, 0, "cannot_start", 0, "null", ""));
+                ran++;
             }
 
-            return failed.Length + (client_ == IntPtr.Zero ? 0 : Native.ansekai_poll(client_));
+            if (client_ == IntPtr.Zero)
+            {
+                return ran;
+            }
+
+            polling_++;
+
+            try
+            {
+                return ran + Native.ansekai_poll(client_);
+            }
+            finally
+            {
+                polling_--;
+
+                if (polling_ == 0 && ending_ != IntPtr.Zero)
+                {
+                    Native.ansekai_destroy(ending_);
+                    ending_ = IntPtr.Zero;
+                }
+            }
         }
 
         public string protocol(string module)
@@ -543,7 +574,15 @@ namespace ansekai
             }
 
             // Waiting calls are dropped without their callbacks, so what they held goes too
-            Native.ansekai_destroy(client_);
+            if (polling_ > 0)
+            {
+                ending_ = client_;
+            }
+            else
+            {
+                Native.ansekai_destroy(client_);
+            }
+
             client_ = IntPtr.Zero;
 
             lock (lock_)

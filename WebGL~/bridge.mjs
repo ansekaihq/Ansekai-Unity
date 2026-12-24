@@ -28,7 +28,9 @@ export function createBridge(web, options = {}) {
   let client = null;
   let counter = 0;
   let known = null; // The player the game was told about last
-  let ending = null; // The error that took the session, when one did
+  let leaving = 0; // Sign outs of the game on their way, a player who goes without one was signed out by the server
+  let ended = null; // The event of a session the server ended, its error comes with the call that heard it
+  let unwatch = null;
 
   // Vectors: the server's JSON writes one as {"$v": [x, y, z]}, the Web SDK has a class for it in the binary format
   function toWire(value) {
@@ -71,31 +73,40 @@ export function createBridge(web, options = {}) {
     return { error: "network_error", status: 0, retryAfter: 0 };
   }
 
-  // The end of a call: the answer, or the code of what went wrong. A call that was cancelled has ended already
-  function settle(token, outcome) {
-    moving.delete(token);
-
-    if (!pending.delete(token)) {
+  // The end of a call: the answer, or the code of what went wrong. A call that was cancelled or belongs to a client that closed has ended already
+  function settle(token, controller, outcome) {
+    if (pending.get(token) !== controller) {
       return;
     }
 
+    pending.delete(token);
+    moving.delete(token);
     events.push({ t: "result", token, status: 200, retryAfter: 0, error: null, body: "null", protocol: "", ...outcome });
   }
 
+  // running says whether the call still counts, what a file brings after that is dropped
   function run(token, work) {
     const controller = new AbortController();
+    const running = () => pending.get(token) === controller;
 
     pending.set(token, controller);
-    work(controller.signal).then(
-      (body) => settle(token, { body: JSON.stringify(body === undefined ? null : body) }),
+    work(controller.signal, running).then(
+      (body) => settle(token, controller, { body: JSON.stringify(body === undefined ? null : body) }),
       (error) => {
-        if (error instanceof AnsekaiError && (error.code === "not_signed_in" || error.code === "token_expired")) {
-          ending = error.code;
+        if (ended && error instanceof AnsekaiError && (error.code === "not_signed_in" || error.code === "token_expired")) {
+          ended.error = error.code;
+          ended = null;
         }
 
-        settle(token, failure(error));
+        settle(token, controller, failure(error));
       },
     );
+  }
+
+  // Ends with "aborted" in the next poll, a wait or a transfer stops for real
+  function stop(token, controller) {
+    controller.abort();
+    settle(token, controller, { status: 0, error: "aborted", body: "null" });
   }
 
   function player_of(player) {
@@ -104,7 +115,7 @@ export function createBridge(web, options = {}) {
 
   // The Web SDK tells who is signed in, not why it changed: the game gets the reason from what came before
   function watch_session() {
-    client.auth.onChange((player) => {
+    unwatch = client.auth.onChange((player) => {
       const before = known;
 
       known = player;
@@ -119,14 +130,16 @@ export function createBridge(web, options = {}) {
       if (!before && player) {
         reason = kSession.signedIn;
       } else if (before && !player) {
-        reason = ending ? kSession.ended : kSession.signedOut;
+        reason = leaving > 0 ? kSession.signedOut : kSession.ended;
       } else if (before && player && before.guest && !player.guest) {
         reason = kSession.upgraded;
       }
 
       if (reason) {
-        events.push({ t: "session", reason, player: player_of(player), error: reason === kSession.ended ? ending : null });
-        ending = null;
+        const event = { t: "session", reason, player: player_of(player), error: reason === kSession.ended ? "not_signed_in" : null };
+
+        events.push(event);
+        ended = reason === kSession.ended ? event : null;
       }
     });
   }
@@ -173,7 +186,13 @@ export function createBridge(web, options = {}) {
           case "auth.upgrade":
             return { player: input.idToken !== undefined ? await client.auth.upgradeGoogle(input.idToken) : await client.auth.upgrade(input.email, input.password) };
           case "auth.logout":
-            await client.auth.logout();
+            leaving++;
+
+            try {
+              await client.auth.logout();
+            } finally {
+              leaving--;
+            }
 
             return {};
           case "auth.me":
@@ -194,13 +213,11 @@ export function createBridge(web, options = {}) {
       });
     },
 
-    // Stop a call: it ends with "aborted" in the next poll, a wait or a transfer stops for real
     cancel({ token }) {
       const controller = pending.get(token);
 
       if (controller) {
-        controller.abort();
-        settle(token, { status: 0, error: "aborted", body: "null" });
+        stop(token, controller);
       }
     },
 
@@ -247,8 +264,7 @@ export function createBridge(web, options = {}) {
     cancel_match() {
       for (const [token, controller] of pending) {
         if (controller.matching) {
-          controller.abort();
-          settle(token, { status: 0, error: "aborted", body: "null" });
+          stop(token, controller);
         }
       }
 
@@ -275,6 +291,12 @@ export function createBridge(web, options = {}) {
 
       client.rooms.join(roomId, { format: binary ? "binary" : "json" }).then(
         (room) => {
+          // The game let the room go while it was joined, nobody would ever leave it
+          if (rooms.get(handle) !== entry) {
+            void room.leave().catch(() => {});
+            return;
+          }
+
           entry.room = room;
           entry.stops.push(room.on("message", (message) => push(kRoomEvent.message, fromWire(message))));
           entry.stops.push(room.on("state", (change) => push(kRoomEvent.state, fromWire(change))));
@@ -287,7 +309,11 @@ export function createBridge(web, options = {}) {
           entry.stops.push(room.on("syncAuthority", (authority) => push(kRoomEvent.syncAuthority, synced(authority))));
           push(kRoomEvent.joined, { info: room.info, players: room.players });
         },
-        (error) => push(kRoomEvent.failed, null, failure(error).error),
+        (error) => {
+          if (rooms.get(handle) === entry) {
+            push(kRoomEvent.failed, null, failure(error).error);
+          }
+        },
       );
 
       return { handle };
@@ -403,10 +429,10 @@ export function createBridge(web, options = {}) {
     // The bytes of an upload come first through put(), then the command names them by token
     // An upload is one request, its progress shows the size and moves when it ends
     upload({ token, options: file }) {
-      run(token, async (signal) => {
-        const body = bytes.get(token) ?? new Uint8Array(0);
+      const body = bytes.get(token) ?? new Uint8Array(0);
 
-        bytes.delete(token);
+      bytes.delete(token);
+      run(token, async (signal) => {
         moving.set(token, { done: 0, total: body.length });
 
         const stored = file.id
@@ -419,7 +445,7 @@ export function createBridge(web, options = {}) {
 
     // The bytes of a download wait for take() once it ended, they come in pieces of a megabyte: the pieces are the progress
     download({ token, id, offset, length }) {
-      run(token, async (signal) => {
+      run(token, async (signal, running) => {
         const file = await client.storage.info(id);
 
         if (!file) {
@@ -431,7 +457,9 @@ export function createBridge(web, options = {}) {
         const whole = new Uint8Array(end - start);
         const state = { done: 0, total: whole.length };
 
-        moving.set(token, state);
+        if (running()) {
+          moving.set(token, state);
+        }
 
         while (state.done < whole.length) {
           if (signal.aborted) {
@@ -449,7 +477,10 @@ export function createBridge(web, options = {}) {
           state.done += Math.min(piece.length, wanted);
         }
 
-        bytes.set(token, whole);
+        // Nobody takes the bytes of a download that was stopped
+        if (running()) {
+          bytes.set(token, whole);
+        }
 
         return null;
       });
@@ -479,10 +510,21 @@ export function createBridge(web, options = {}) {
         stop();
       }
 
+      // What is still on its way ends without a word, the next client of the page hears nothing of it
+      for (const controller of pending.values()) {
+        controller.abort();
+      }
+
+      pending.clear();
       subscriptions.clear();
       commands.assigned({ on: false });
+      unwatch?.();
       client?.close();
       client = null;
+      events.length = 0;
+      bytes.clear();
+      moving.clear();
+      ended = null;
     },
 
     poll() {

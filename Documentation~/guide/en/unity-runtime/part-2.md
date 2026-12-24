@@ -77,7 +77,7 @@ Turns up to two C# strings into native UTF-8 pointers, runs `start`, and frees b
 Calls `ansekai_cancel`.
 
 #### `poll()`
-First it takes the callbacks in `not_started_` out under the lock and runs each with `AnsekaiResult(0, 0, "cannot_start", 0, "null", "")`. Then it calls `ansekai_poll(client_)` (which runs all native callbacks) unless the client is closed. Returns the count of callbacks that ran. Edge case: after `Dispose` it returns only the failed count.
+First it takes the callbacks in `not_started_` out under the lock and runs each with `AnsekaiResult(0, 0, "cannot_start", 0, "null", "")`. Then it calls `ansekai_poll(client_)` (which runs all native callbacks). Any callback may close the client: it stops there. `polling_` is up while the native poll runs; a client closed in it waits in `ending_` and is destroyed when the poll is over. Returns the count of callbacks that ran.
 
 #### `protocol(module)`
 Returns the connection ("https", "websocket" and so on) the native side uses for a module now; an empty string when the pointer is null (unclear: the exact values are native).
@@ -135,6 +135,7 @@ Same two-step size read with `ansekai_player`; returns null when nobody is signe
 
 #### `Dispose()`
 Does nothing if already closed. Otherwise it calls `ansekai_destroy` (waiting calls are dropped WITHOUT their callbacks), sets `client_` to zero, and under the lock removes this client from `open_` and removes all its tokens from the dictionaries (calls, session, subscriptions, rooms, assigned). Then it fires `closed`. `Calls.wait` uses that event to cancel Tasks.
+Inside a callback of its own poll the native client is destroyed only when that poll is over, nothing of this client is called in between.
 
 #### `run(done, result)` (private static)
 Runs a callback inside try/catch and logs the exception with `AnsekaiLog.on_error`. Rule in the code comment: an exception must never go through the frames of native code.
@@ -302,12 +303,13 @@ Throws `ArgumentException` if url or game key is empty. Sends the command "start
 
 #### `begin(done, bytes)`
 Makes a token and stores a `Pending`.
+The counter is static: one bridge serves the page, so a client that comes after another never uses a number the bridge may still hold an answer for.
 
 #### `call`
 If `params_json` is not a JSON object, the call cannot start: `done` goes to `not_started_` and 0 is returned (it runs in the next poll with `ErrorCodes.kCannotStart`). Otherwise the command "call" with token, method, params.
 
 #### `cancel`, `poll`
-`cancel` sends "cancel". `poll` runs the not-started callbacks, then (unless closed) asks "poll" and dispatches every event in `events`; returns how many ran.
+`cancel` sends "cancel". `poll` runs the not-started callbacks, then asks "poll" and dispatches every event in `events`. A callback may close the client, what waits behind it is dropped, also a session change. Returns how many ran.
 
 #### `dispatch(item)`
 By `item["t"]`: "result" goes to `finish`; "session" builds a `SessionChange`; "change" finds the listener by token and builds `RealtimeChange` (value comes as a string and is parsed); "room" builds `RoomEvent`; "assigned" calls the listener with the room JSON string. Events with no listener are ignored.

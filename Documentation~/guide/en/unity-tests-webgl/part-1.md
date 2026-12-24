@@ -283,6 +283,9 @@ Uses `ANSEKAI_KEY_OFF`. The error is `"sdk_off"`, status 403.
 #### `a_disposed_client_drops_what_waits`
 Starts a call to a silent address, `Dispose()`, then `poll()` returns 0 and the callback never ran.
 
+#### `a_callback_may_close_its_client`
+Five answers wait, the callback of the first one disposes the client: no other runs. The same for three calls that never started.
+
 #### `a_disposed_client_cancels_the_tasks_that_wait`
 A `call_async` Task is canceled (`IsCanceled`) by `Dispose`, and a `call_async` started after the close is canceled at once.
 
@@ -456,6 +459,9 @@ Match `unity_duel`, join, `room.protocol == "websocket"`, state `hp` 100 and the
 
 #### `the_switch_of_unity_webgl_decides_whether_a_webgl_build_gets_in` (Theory, 3 cases)
 A WebGL build names itself `unity-webgl` in every HTTP call, and a game owner has a separate switch for that. `ANSEKAI_KEY_OFF` (Unity and WebGL off) gives `kSdkOff`; `ANSEKAI_KEY_NONE` (every SDK off) gives `kSdkOff`; `ANSEKAI_KEY_ONLY_WEBGL` (rest of Unity off, WebGL on) lets the call through, so `kNotSignedIn`.
+
+#### `PageBridge`, `a_callback_may_close_its_client_in_a_browser_too`
+An `IWebBridge` of the test that writes down what it was asked and gives the events of one poll. The first of three events disposes the client: the other answer and the session change behind it are dropped, and the next client uses no number of the last one. Needs neither node nor a server.
 
 ## Settings, constants and limits
 

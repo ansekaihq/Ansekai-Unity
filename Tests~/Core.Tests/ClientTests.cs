@@ -204,6 +204,46 @@ public class ClientTests
         // One started after the close has no poll to end it, it is cancelled at once
         Assert.True(client.call_async("data.get", "{\"key\":\"x\"}").IsCanceled);
     }
+
+    [SkippableFact]
+    public void a_callback_may_close_its_client()
+    {
+        Skip.IfNot(TestLibrary.available, "ANSEKAI_LIB names no libansekai");
+
+        var client = new AnsekaiClient(dead_server());
+        int answers = 0;
+
+        for (int index = 0; index < 5; index++)
+        {
+            client.call("data.get", "{\"key\":\"x\"}", answer =>
+            {
+                answers++;
+                client.Dispose();
+            });
+        }
+
+        // Every answer waits before the first one is heard, the ones behind it are dropped
+        Thread.Sleep(500);
+        client.poll();
+        Assert.Equal(1, answers);
+        Assert.Equal(0, client.poll());
+
+        // The same for calls that never started
+        client = new AnsekaiClient(dead_server());
+        answers = 0;
+
+        for (int index = 0; index < 3; index++)
+        {
+            client.call("data.get", "[1]", answer =>
+            {
+                answers++;
+                client.Dispose();
+            });
+        }
+
+        Assert.Equal(1, client.poll());
+        Assert.Equal(1, answers);
+    }
 }
 
 // close_all closes every client of the process, the clients of the tests that run beside it too: this one runs alone, after the others

@@ -81,7 +81,7 @@ C# -> `ansekai.jslib` (Emscripten pointers and strings) -> `createBridge` -> Web
 | Server data (accounts, rooms, files, worlds, cache) | the test server, its database and Kura | outlives the run; tests use `unique(...)` names and delete what they make |
 | Session of a player | memory, or a JSON file when `storage_path` / `ANSEKAI_STORAGE_FILE` is set | temp file, deleted in `finally` |
 | Download resume state | `<target>.part` and `<target>.part.etag` next to the target | until the download completes |
-| Bridge state (`events`, `pending`, `bytes`, `moving`, `rooms`, `subscriptions`, `client`, `counter`, `known`, `ending`) | memory of the node process (or the browser) | per bridge; gone on `close()` or process end |
+| Bridge state (`events`, `pending`, `bytes`, `moving`, `rooms`, `subscriptions`, `client`, `counter`, `known`, `leaving`, `ended`) | memory of the node process (or the browser) | per bridge; gone on `close()` or process end |
 | `HostBridge` | one `Process` + `lock_` | per `WebClient`; `Dispose` ends it |
 | `ansekai.jslib` | generated file `Runtime/Plugins/WebGL/ansekai.jslib` | rebuilt by `npm run build` |
 | `obj/`, `bin/` | MSBuild output | regenerated, never edited |
@@ -112,7 +112,7 @@ No database is touched by this module itself; it only talks to a server that has
 | Bridge command fails | host answers `{error: ...}`; `HostBridge` throws |
 | Download interrupted | `.part` + `.part.etag` kept; the next `download_file` continues |
 | WebGL needs the disk | `unsupported_on_webgl` |
-| Session lost on server | bridge records `ending` (`not_signed_in` or `token_expired`) and the session event says `ended`, not `signedOut` |
+| Session lost on server | no sign out of the game is on its way, so the session event says `ended`, not `signedOut`, with the error of the call that heard it |
 
 There is nothing to recover in this module itself: a failed run is run again. Server data left over from a crashed test is harmless because names are unique.
 

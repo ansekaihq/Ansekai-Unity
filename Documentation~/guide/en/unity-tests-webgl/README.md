@@ -65,6 +65,7 @@ Nobody in the product calls this module. Its callers are CI, the release workflo
 | `WebGL~/entry.mjs` | Entry the jslib bundles: `make(options)` | [part 2](part-2.md#webglentrymjs--what-the-jslib-bundles) |
 | `WebGL~/test/host.mjs` | The bridge as a stdin/stdout process | [part 2](part-2.md#webgltesthostmjs--the-bridge-as-a-stdinstdout-process) |
 | `WebGL~/test/jslib.test.mjs` | Checks the built jslib in a fake Emscripten | [part 2](part-2.md#webgltestjslibtestmjs--checks-the-generated-jslib-in-a-fake-emscripten) |
+| `WebGL~/test/bridge.test.mjs` | Answers that come late, against the bridge itself | [part 2](part-2.md#webgltestbridgetestmjs--answers-that-come-late) |
 
 ## Key concepts
 

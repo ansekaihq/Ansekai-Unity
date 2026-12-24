@@ -121,12 +121,12 @@ All positions on the wire are in server axes (z flipped). Convert with `to_serve
 |---|---|
 | url or game key empty | Constructor of `NativeBackend` / `WebGLBackend` throws `ArgumentException` ("the url and the game key are needed") |
 | Call cannot start | Request id 0; callback in next poll with `cannot_start` |
-| No network / no answer | `AnsekaiResult` with status 0 and `network_error` (see `ClientTests`); also `timeout` after `timeout_ms` (default 10000), `certificate_error`, `tls_error` |
+| No network / no answer | `AnsekaiResult` with status 0: `network_error` when no server ran the call, `connection_lost` when it left and the connection broke before the answer, it may have run; also `timeout` after `timeout_ms` (default 10000), `certificate_error`, `tls_error` |
 | Cancelled | `cancel(request)` -> callback with `aborted`; for Task: the token cancels the call; `closed` event cancels waiting Tasks |
 | Callback throws | Caught in `run`, sent to `AnsekaiLog.on_error` (Debug.LogError in Unity); other callbacks continue |
 | Rate limit | `rate_limited`, `retry_after` seconds in `AnsekaiResult` |
 | Token ran out | `token_expired` arrives as a `SessionEnded` change (the player becomes null); whether the native library refreshes a token first: (unclear: not in this folder) |
-| `Dispose` / `OnDestroy` | `ansekai_destroy`, pending callbacks dropped WITHOUT running; tokens removed; `closed` raised |
+| `Dispose` / `OnDestroy` | `ansekai_destroy`, pending callbacks dropped WITHOUT running; tokens removed; `closed` raised. Inside a callback the native client goes when the poll is over |
 | Editor Play without domain reload | `close_last_run` closes every open native client (`NativeBackend.close_all`) and clears `SyncRoom` |
 | Synced spawn fails | Warning logged, retry after 5 s; `sync_needs_binary` means the room was joined without binary |
 | Move rejected by server | Correction event: `AnsekaiSync.correct` moves the object back, raises `on_corrected` |

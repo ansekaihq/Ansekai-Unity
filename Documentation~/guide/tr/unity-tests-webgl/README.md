@@ -65,6 +65,7 @@ CI (.github/workflows/ci.yml, release.yml)      geliştirici (dotnet test, npm t
 | `WebGL~/entry.mjs` | jslib'in paketlediği giriş: `make(options)` | [bölüm 2](part-2.md#webglentrymjs--jslibin-paketlediği-şey) |
 | `WebGL~/test/host.mjs` | Köprü, stdin/stdout süreci olarak | [bölüm 2](part-2.md#webgltesthostmjs--stdinstdout-süreci-olarak-köprü) |
 | `WebGL~/test/jslib.test.mjs` | Üretilen jslib'i sahte Emscripten'de dener | [bölüm 2](part-2.md#webgltestjslibtestmjs--üretilmiş-jslibi-sahte-bir-emscripten-içinde-denetler) |
+| `WebGL~/test/bridge.test.mjs` | Geç gelen cevaplar, doğrudan köprüye karşı | [bölüm 2](part-2.md#webgltestbridgetestmjs--geç-gelen-cevaplar) |
 
 ## Temel kavramlar
 

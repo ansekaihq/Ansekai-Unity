@@ -241,7 +241,7 @@ Inside, from `web` it takes `Ansekai`, `AnsekaiError`, `Vector3`. State (all pri
 - `moving` — `Map` token -> `{done, total}` for running transfers.
 - `rooms` — `Map` handle -> `{room, stops}`.
 - `subscriptions` — `Map` id -> function that stops a realtime subscription.
-- `client`, `counter` (shared counter for subscription ids and room handles), `known` (last player told about), `ending` (error code that took the session).
+- `client`, `counter` (shared counter for subscription ids and room handles), `known` (last player told about), `leaving` (sign outs of the game on their way), `ended` (the event of a session the server ended, until the call that heard it says why), `unwatch` (stops listening to the session).
 
 Inner functions:
 
@@ -254,17 +254,20 @@ The reverse: a `Vector3` becomes `{ $v: [x,y,z] }`; arrays and objects are walke
 ##### `failure(error)`
 Makes the error part of a result. An `AnsekaiError` gives `{error: code, status, retryAfter}`; anything else gives `{error: "network_error", status: 0, retryAfter: 0}`.
 
-##### `settle(token, outcome)`
-Ends a call. Deletes its `moving` entry. If `pending.delete(token)` is false (already ended, for example cancelled) it does nothing, so a call never reports twice. Otherwise pushes `{t:"result", token, status:200, retryAfter:0, error:null, body:"null", protocol:"", ...outcome}`.
+##### `settle(token, controller, outcome)`
+Ends a call. Does nothing when `pending` holds another controller for the token, or none: the call ended already, or it belongs to a client that closed. So a call never reports twice and a late answer never reaches another call. Otherwise it takes the token out of `pending` and `moving` and pushes `{t:"result", token, status:200, retryAfter:0, error:null, body:"null", protocol:"", ...outcome}`.
 
 ##### `run(token, work)`
-Starts an async call. Makes an `AbortController`, stores it in `pending`, calls `work(signal)`. On success settles with `body` as JSON (`null` for undefined). On error: if it is an `AnsekaiError` with code `not_signed_in` or `token_expired` it sets `ending` to that code (so the session watcher knows the session ended by error, not by logout), then settles with `failure(error)`.
+Starts an async call. Makes an `AbortController`, stores it in `pending`, calls `work(signal, running)`; `running()` says whether the call still counts, so a download that was stopped keeps no bytes. On success settles with `body` as JSON (`null` for undefined). On error: `not_signed_in` or `token_expired` goes into the event in `ended`, then it settles with `failure(error)`.
+
+##### `stop(token, controller)`
+Aborts a call and ends it with `aborted`, for `cancel` and `cancel_match`.
 
 ##### `player_of(player)`
 `{id, email}` or `null`.
 
 ##### `watch_session()`
-Registers `client.auth.onChange`. The Web SDK says who is signed in, not why it changed, so the bridge works out the reason from the previous player `known`: `before` undefined means this is the first call (saved session), ignore; no one then someone = `signedIn`; someone then no one = `ended` if `ending` is set, else `signedOut`; guest then non-guest = `upgraded`. It pushes `{t:"session", reason, player, error}` (error only for `ended`) and resets `ending`.
+Registers `client.auth.onChange`. The Web SDK says who is signed in, not why it changed, so the bridge works out the reason from the previous player `known`: `before` undefined means this is the first call (saved session), ignore; no one then someone = `signedIn`; someone then no one = `signedOut` while a sign out of the game is on its way (`leaving`), else `ended`; guest then non-guest = `upgraded`. It pushes `{t:"session", reason, player, error}`. The error of `ended` is `not_signed_in` until the call that heard of the end says which one it was, that happens before the next poll.
 
 #### The `commands` table
 Each command takes one object. Called through `command(name, args)`.
@@ -304,6 +307,7 @@ Turns on or off the "a room was assigned to me" listener (`client.rooms.onAssign
 
 ##### `join({token, roomId, binary})`
 Joins a room. Returns `{handle}` at once. When the join finishes, it listens to `message`, `state`, `closed`, `kicked`, `lost`, `syncSpawned`, `syncDespawned`, `syncCorrected`, `syncAuthority`, and pushes `room` events `{t:"room", token, handle, type, data, error}` using `kRoomEvent` numbers; then pushes `joined` with `{info, players}`. A failed join pushes `failed` with the error code. Format is `binary` or `json`.
+A room the game let go while it was being joined is left as soon as it is there, and nothing of it is told.
 
 ##### `room_send({token, handle, message})`
 Sends a message with `run`. If the room is not joined yet it fails with `aborted`.
@@ -334,6 +338,7 @@ Takes the bytes saved by `put` for that token (empty if none), deletes them, rec
 
 ##### `download({token, id, offset, length})`
 Gets file info (`file_not_found` 404 if none), computes the range (clamped to the file size, `length > 0` limits it), then reads in `kChunk` pieces, checking `signal.aborted` each turn. An empty piece fails with `storage_failed`. The bytes are stored in `bytes` for `take`; result body is `null`. Progress is in `moving`.
+The bytes of a download that was stopped are dropped.
 
 ##### `progress({token})`
 Returns `{running, done, total}`. `running` is true only while the call is pending.
@@ -342,7 +347,7 @@ Returns `{running, done, total}`. `running` is true only while the call is pendi
 Always fails with `unsupported_on_webgl` (for features that need a disk).
 
 ##### `close()`
-Leaves all rooms, stops subscriptions, clears them, turns `assigned` off, closes the client and sets it to `null`.
+Leaves all rooms, aborts every call that is on its way, stops subscriptions, turns `assigned` off, stops watching the session, closes the client and sets it to `null`. Then it empties `events`, `pending`, `bytes` and `moving`: the bridge serves every client of the page, and what was asked for one says nothing to the next.
 
 ##### `poll()`
 Takes all events (`splice`) and returns `{events}` or `null` when empty.
@@ -391,6 +396,15 @@ A game key `çğış` goes through and `protocol` still returns a string.
 
 The jslib exports tested here are `ansekai_web_command`, `ansekai_web_put`, `ansekai_web_take_size`, `ansekai_web_take`, `ansekai_web_free`.
 
+### `WebGL~/test/bridge.test.mjs` — answers that come late
+
+Also run by `npm test`. `page()` makes a bridge on the real Web SDK with a fetch whose answers the test lets go one by one (`next(path)`), `guest` signs one in.
+
+- An answer for a client that closed doesn't reach the one after it, although both used the same token, and its bytes are gone.
+- A download that was stopped leaves no bytes and no progress.
+- A session the server ended comes as `ended` with its error, one the game signed out as `signedOut`.
+- A room the game let go while it was joined is left.
+
 ## Settings, constants and limits
 
 | Name | Value | Meaning |
@@ -418,7 +432,7 @@ The jslib exports tested here are `ansekai_web_command`, `ansekai_web_put`, `ans
 - `HostBridge.node()` with `ANSEKAI_NODE` set never falls back to PATH.
 - `put` must come before the `upload` command for the same token; `download` bytes must be taken with `take` after the result arrives, and `take` deletes them.
 - Tokens are picked by C#. Reusing a token of a running call mixes their `pending`/`bytes` entries.
-- `cancel` settles immediately with `aborted`; the late real result is dropped because `settle` checks `pending`.
+- `cancel` settles immediately with `aborted`; the late real result is dropped because `settle` compares the controller in `pending`.
 - `room_send` on a room that has not finished joining fails with `aborted`; `sync_*` fails with `room_not_found`.
 - `kRoomEvent`, `kSession` numbers must match the C# side (the C# files are in another chunk).
 - `__WEB_VERSION__` exists only inside the bundle; running `entry.mjs` directly in node fails.

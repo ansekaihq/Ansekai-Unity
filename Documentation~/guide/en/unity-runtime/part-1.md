@@ -195,12 +195,13 @@ Stops a call; its callback runs with `aborted`.
 
 #### `poll()`
 Runs the callbacks of finished work, returns how many. Once per frame is enough. `AnsekaiBehaviour.Update` calls it; if you make a client yourself, you must call it.
+Any callback may `Dispose` the client: the callbacks behind it are dropped then.
 
 #### `protocol(module)`
 The connection a module uses now: "http", "websocket", "webtransport", "tcp" or "udp".
 
 #### `Dispose()`
-Disposes the backend.
+Disposes the backend. Fine inside a callback, like one that loads another scene.
 
 ### `Runtime/Core/AnsekaiLog.cs` — where SDK errors go
 
@@ -228,7 +229,7 @@ Deletes that file, for a game that turned `keep_session_` off.
 ### `Runtime/Core/ErrorCodes.cs` — error code strings
 
 #### `ErrorCodes` (static class) constants
-Listed in the constants table below. They are the codes in `AnsekaiResult.error`: some come from the server, some the SDK makes with status 0 (`network_error`, `timeout`, `certificate_error`, `tls_error`, `aborted`, `cannot_start`). Only `kNoContent` is used inside this chunk (in `Content.load`).
+Listed in the constants table below. They are the codes in `AnsekaiResult.error`: some come from the server, some the SDK makes with status 0 (`network_error`, `connection_lost`, `timeout`, `certificate_error`, `tls_error`, `aborted`, `cannot_start`). After `network_error` no server ran the call, after `connection_lost` and `timeout` one may have: read what is there before a write goes again. Only `kNoContent` is used inside this chunk (in `Content.load`).
 
 ### `Runtime/Core/JsonValue.cs` — a small JSON library
 
@@ -451,7 +452,8 @@ Compiled except in a WebGL player. `internal static class Native`.
 | `kSdkOff` | sdk_off | (unclear: SDK access off for the game, from the server) |
 | `kRateLimited` | rate_limited | Wait `retry_after` seconds |
 | `kServerError` | server_error | Server failed |
-| `kNetworkError` | network_error | No answer, status 0 |
+| `kNetworkError` | network_error | No server ran the call, status 0 |
+| `kConnectionLost` | connection_lost | It left, the connection broke before the answer: it may have run |
 | `kTimeout` | timeout | Call took too long |
 | `kCertificateError` | certificate_error | Certificate check failed |
 | `kTlsError` | tls_error | TLS failed |

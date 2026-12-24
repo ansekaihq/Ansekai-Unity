@@ -283,6 +283,9 @@ Callback içindeki yönetilen thread id'si test thread'inin id'sine eşittir. Oy
 #### `a_disposed_client_drops_what_waits`
 Sessiz bir adrese çağrı başlatılır, `Dispose()` yapılır, sonra `poll()` 0 döndürür ve callback hiç çalışmaz.
 
+#### `a_callback_may_close_its_client`
+Beş cevap bekler, ilkinin callback'i client'ı kapatır: başkası çalışmaz. Hiç başlamamış üç çağrı için de aynısı.
+
 #### `a_disposed_client_cancels_the_tasks_that_wait`
 Bir `call_async` Task'i `Dispose` ile iptal edilir (`IsCanceled`) ve kapanıştan sonra başlatılan bir `call_async` hemen iptal edilir.
 
@@ -456,6 +459,9 @@ Yaklaşık 12 MB yükler. `download` sırasında ilerleme asla geri gitmez, `tot
 
 #### `the_switch_of_unity_webgl_decides_whether_a_webgl_build_gets_in` (Theory, 3 durum)
 Bir WebGL derlemesi her HTTP çağrısında kendine `unity-webgl` der ve oyun sahibinin bunun için ayrı bir anahtarı vardır. `ANSEKAI_KEY_OFF` (Unity ve WebGL kapalı) `kSdkOff` verir; `ANSEKAI_KEY_NONE` (her SDK kapalı) `kSdkOff` verir; `ANSEKAI_KEY_ONLY_WEBGL` (Unity'nin geri kalanı kapalı, WebGL açık) çağrıyı geçirir, yani `kNotSignedIn`.
+
+#### `PageBridge`, `a_callback_may_close_its_client_in_a_browser_too`
+Testin, kendisinden ne istendiğini yazan ve tek bir poll'un olaylarını veren `IWebBridge`'i. Üç olayın ilki client'ı kapatır: arkasındaki diğer cevap ve oturum değişikliği atılır, ve bir sonraki client sonuncunun hiçbir numarasını kullanmaz. Ne node ne sunucu ister.
 
 ## Ayarlar, sabitler ve sınırlar
 

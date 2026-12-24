@@ -506,4 +506,66 @@ public class WebGLTests
 
         Assert.Equal(expected, answer.error);
     }
+
+    // A bridge of the test: what it was asked, and what the next poll brings
+    sealed class PageBridge : IWebBridge
+    {
+        public readonly List<string> asked = new List<string>();
+        public string events;
+
+        public string command(string name, string args_json)
+        {
+            asked.Add(name + args_json);
+
+            string answer = name == "start" ? "{\"version\":\"1\"}" : name == "poll" ? events : null;
+
+            events = name == "poll" ? null : events;
+
+            return answer;
+        }
+
+        public void put(int token, byte[] data)
+        {
+        }
+
+        public int take_size(int token) => -1;
+
+        public byte[] take(int token) => null;
+    }
+
+    static long token_of(PageBridge page) => JsonValue.parse(page.asked.Last(line => line.StartsWith("call")).Substring(4))["token"].as_long();
+
+    static string result(long token) => "{\"t\":\"result\",\"token\":" + token + ",\"status\":200,\"body\":\"null\",\"protocol\":\"\",\"retryAfter\":0,\"error\":null}";
+
+    [Fact]
+    public void a_callback_may_close_its_client_in_a_browser_too()
+    {
+        var page = new PageBridge();
+        var client = new AnsekaiClient(new WebGLBackend(page, new AnsekaiOptions { url = "http://127.0.0.1:1", game_key = "key" }));
+        int answers = 0;
+        int sessions = 0;
+
+        client.auth.on_session += change => sessions++;
+        client.call("data.get", null, answer =>
+        {
+            answers++;
+            client.Dispose();
+        });
+
+        long first = token_of(page);
+
+        client.call("data.get", null, answer => answers++);
+        page.events = "{\"events\":[" + result(first) + "," + result(token_of(page)) + ",{\"t\":\"session\",\"reason\":2,\"player\":null,\"error\":null}]}";
+
+        Assert.Equal(1, client.poll());
+        Assert.Equal(1, answers);
+        Assert.Equal(0, sessions);
+
+        // The next client of the page takes no number the last one used, the bridge may still hold an answer for it
+        var next = new AnsekaiClient(new WebGLBackend(page, new AnsekaiOptions { url = "http://127.0.0.1:1", game_key = "key" }));
+
+        next.call("data.get", null, answer => answers++);
+        Assert.True(token_of(page) > first + 1);
+        next.Dispose();
+    }
 }

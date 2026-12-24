@@ -121,12 +121,12 @@ Ağdaki tüm konumlar sunucu eksenindedir (z ters). `to_server_axes` / `from_ser
 |---|---|
 | url ya da oyun anahtarı boş | `NativeBackend` / `WebGLBackend` kurucusu `ArgumentException` fırlatır ("the url and the game key are needed") |
 | Çağrı başlayamaz | İstek id'si 0; callback sonraki poll'da `cannot_start` ile |
-| Ağ yok / cevap yok | Durum 0 ve `network_error` olan `AnsekaiResult` (bkz. `ClientTests`); ayrıca `timeout_ms` (varsayılan 10000) sonra `timeout`, `certificate_error`, `tls_error` |
+| Ağ yok / cevap yok | Durum 0 olan `AnsekaiResult`: hiçbir sunucu çağrıyı çalıştırmadıysa `network_error`, gittiyse ve cevaptan önce bağlantı koptuysa `connection_lost`, çalışmış olabilir; ayrıca `timeout_ms` (varsayılan 10000) sonra `timeout`, `certificate_error`, `tls_error` |
 | İptal | `cancel(request)` -> callback `aborted` ile; Task için: token çağrıyı iptal eder; `closed` olayı bekleyen Task'ları iptal eder |
 | Callback istisna fırlatır | `run` içinde yakalanır, `AnsekaiLog.on_error`'a gider (Unity'de Debug.LogError); diğer callback'ler devam eder |
 | Hız sınırı | `rate_limited`, `AnsekaiResult` içinde `retry_after` saniye |
 | Token bitti | `token_expired`, `SessionEnded` değişikliği olarak gelir (oyuncu null olur); native kütüphanenin önce token yenileyip yenilemediği: (belirsiz: bu klasörde yok) |
-| `Dispose` / `OnDestroy` | `ansekai_destroy`, bekleyen callback'ler ÇALIŞTIRILMADAN atılır; token'lar silinir; `closed` tetiklenir |
+| `Dispose` / `OnDestroy` | `ansekai_destroy`, bekleyen callback'ler ÇALIŞTIRILMADAN atılır; token'lar silinir; `closed` tetiklenir. Bir callback içinde native client poll bitince gider |
 | Editor'de domain reload'suz Play | `close_last_run` açık her native client'ı kapatır (`NativeBackend.close_all`) ve `SyncRoom`'u temizler |
 | Senkron spawn başarısız | Uyarı yazılır, 5 sn sonra yeniden denenir; `sync_needs_binary` odanın binary olmadan girildiği anlamına gelir |
 | Sunucu hareketi reddeder | Düzeltme olayı: `AnsekaiSync.correct` nesneyi geri koyar, `on_corrected` tetiklenir |

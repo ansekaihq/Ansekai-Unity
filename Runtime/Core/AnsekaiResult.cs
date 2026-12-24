@@ -9,7 +9,7 @@ namespace ansekai
         // The HTTP status, 0 when no answer came
         public readonly int status;
 
-        // A code like "not_signed_in", "network_error" or "timeout"
+        // A code like "not_signed_in", "network_error" or "timeout", ErrorCodes has them
         public readonly string error;
 
         // Seconds to wait before trying again, set with "rate_limited"

@@ -77,7 +77,7 @@ En fazla iki C# metnini native UTF-8 işaretçilerine çevirir, `start` çalış
 `ansekai_cancel` çağırır.
 
 #### `poll()`
-Önce `not_started_` içindeki callback'leri kilit altında çıkarır ve her birini `AnsekaiResult(0, 0, "cannot_start", 0, "null", "")` ile çalıştırır. Sonra istemci kapalı değilse `ansekai_poll(client_)` çağırır (bu, tüm native callback'leri çalıştırır). Çalışan callback sayısını döndürür. Uç durum: `Dispose` sonrasında yalnızca başarısız olanların sayısını döndürür.
+Önce `not_started_` içindeki callback'leri kilit altında alır ve her birini `AnsekaiResult(0, 0, "cannot_start", 0, "null", "")` ile çalıştırır. Sonra `ansekai_poll(client_)` çağırır (bütün native callback'leri çalıştırır). Her callback client'ı kapatabilir: orada durur. Native poll çalışırken `polling_` yukarıdadır; onun içinde kapatılan client `ending_`'de bekler ve poll bitince yok edilir. Çalışan callback sayısını döndürür.
 
 #### `protocol(module)`
 Native tarafın bir modül için şu an kullandığı bağlantıyı ("https", "websocket" vb.) döndürür; işaretçi null ise boş metin (belirsiz: kesin değerler native taraftadır).
@@ -135,6 +135,7 @@ Atanan dinleyici gibi: aynı anda tek dinleyici, null onu durdurur. `AnsekaiClie
 
 #### `Dispose()`
 Zaten kapalıysa bir şey yapmaz. Değilse `ansekai_destroy` çağırır (bekleyen çağrılar callback'leri ÇALIŞMADAN bırakılır), `client_` değerini sıfırlar ve kilit altında bu istemciyi `open_` içinden, tüm token'larını da sözlüklerden (çağrılar, oturum, abonelikler, odalar, atanan) kaldırır. Sonra `closed` olayını tetikler. `Calls.wait` bu olayı Task'leri iptal etmek için kullanır.
+Kendi poll'unun bir callback'i içinde native client ancak o poll bitince yok edilir, arada bu client'ın hiçbir şeyi çağrılmaz.
 
 #### `run(done, result)` (private static)
 Bir callback'i try/catch içinde çalıştırır ve istisnayı (exception) `AnsekaiLog.on_error` ile günlüğe yazar. Koddaki yorumun kuralı: bir istisna hiçbir zaman native kodun çerçevelerinden (frame) geçmemelidir.
@@ -302,12 +303,13 @@ Url ya da oyun anahtarı boşsa `ArgumentException` fırlatır. "start" komutunu
 
 #### `begin(done, bytes)`
 Bir token üretir ve bir `Pending` saklar.
+Sayaç statiktir: sayfada tek köprü vardır, böylece bir başkasından sonra gelen client, köprünün hâlâ cevabını tutabileceği bir numarayı asla kullanmaz.
 
 #### `call`
 `params_json` bir JSON nesnesi değilse çağrı başlatılamaz: `done`, `not_started_` içine gider ve 0 döndürülür (sonraki poll'da `ErrorCodes.kCannotStart` ile çalışır). Aksi hâlde token, method, params ile "call" komutu.
 
 #### `cancel`, `poll`
-`cancel`, "cancel" gönderir. `poll`, başlatılamayanların callback'lerini çalıştırır, sonra (kapalı değilse) "poll" ister ve `events` içindeki her olayı dağıtır (dispatch); çalışan sayısını döndürür.
+`cancel` "cancel" gönderir. `poll` başlamamış callback'leri çalıştırır, sonra "poll" sorar ve `events` içindeki her olayı dağıtır. Bir callback client'ı kapatabilir, arkasında bekleyen atılır, bir oturum değişikliği de. Kaç tanesinin çalıştığını döndürür.
 
 #### `dispatch(item)`
 `item["t"]` değerine göre: "result", `finish`'e gider; "session" bir `SessionChange` kurar; "change" dinleyiciyi token ile bulur ve `RealtimeChange` kurar (değer metin olarak gelir ve ayrıştırılır); "room" bir `RoomEvent` kurar; "assigned" dinleyiciyi oda JSON metniyle çağırır. Dinleyicisi olmayan olaylar yok sayılır.
