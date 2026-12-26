@@ -24,7 +24,7 @@ Everything here lives in the Unity SDK repo (Ansekai-Unity, folder `Ansekai/SDKs
               |                                           v
               |                                  createBridge (WebGL~/bridge.mjs)
               |                                           v
-              |                                  @ansekai/web 1.3.1 (Web SDK)
+              |                                  @ansekai/web 1.3.2 (Web SDK)
               +----------------------+--------------------+
                                      v
                        real Ansekai test server (ANSEKAI_URL, ANSEKAI_KEY)

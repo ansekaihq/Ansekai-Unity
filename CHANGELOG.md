@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.2
+
+- Fixed: a new connection carries no call before the server answered on it once. On a network that lets a connection open and swallows what goes on it no write is lost there anymore, the calls go over HTTP meanwhile and a room takes its WebSocket after 4 seconds.
+- Fixed: a connection that didn't open or fell silent rests for a minute and is tried again then. WebTransport too, it was off for the life of the client.
+- Fixed: calls to a module that takes only its own connection end within `timeout_ms` when the network blocks it, and calls of other modules go on meanwhile.
+- Fixed: a download over a connection the network swallows goes over HTTP after 2 seconds, each waited its whole time.
+- Fixed: realtime waits longer after every connection that ends soon after it opened, it asked again without a pause.
+- WebGL: a call to a room ends with `timeout` when no answer comes, and so does a file on which nothing moves for two minutes. Both could wait without an end.
+- WebGL: after the page slept or the network changed, a write only goes on a connection the server still answers on.
+- On Ansekai-Native 1.4.2 and, in a WebGL build, @ansekai/web 1.3.2.
+
 ## 1.4.1
 
 - Changed: **a synced object of another player is only made from Synced Prefabs of AnsekaiBehaviour**, a prefab in a `Resources` folder is no longer found by its name. Add every prefab your players sync to that list, the ones in `Resources` too. The prefab needs AnsekaiSync on its root, it is no longer added to one that has none. A name that isn't in the list is not drawn and the console says how to add it, once for each name and for 16 names in a room.

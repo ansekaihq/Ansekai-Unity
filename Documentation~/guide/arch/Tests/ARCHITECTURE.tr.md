@@ -24,7 +24,7 @@ Bunların hepsi Unity SDK deposundadır (Ansekai-Unity, klasör `Ansekai/SDKs/un
               |                                           v
               |                                  createBridge (WebGL~/bridge.mjs)
               |                                           v
-              |                                  @ansekai/web 1.3.1 (Web SDK)
+              |                                  @ansekai/web 1.3.2 (Web SDK)
               +----------------------+--------------------+
                                      v
                   gerçek Ansekai test sunucusu (ANSEKAI_URL, ANSEKAI_KEY)

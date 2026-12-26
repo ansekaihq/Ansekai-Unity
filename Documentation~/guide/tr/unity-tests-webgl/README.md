@@ -26,7 +26,7 @@ CI (.github/workflows/ci.yml, release.yml)      geliştirici (dotnet test, npm t
         +--> Runtime/Core (SDK Core, başka modül: unity-runtime)       |
         +--> Editor/World/WorldFile.cs, WorldUpload.cs (unity-editor)  |
         +--> libansekai (native SDK, C, ANSEKAI_LIB ile yüklenir)      |
-        +--> @ansekai/web 1.3.1 (Web SDK, node) bridge.mjs üzerinden   |
+        +--> @ansekai/web 1.3.2 (Web SDK, node) bridge.mjs üzerinden   |
         +--> gerçek bir Ansekai test sunucusu (ANSEKAI_URL + ANSEKAI_KEY) <--+
 ```
 
