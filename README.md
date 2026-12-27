@@ -36,7 +36,7 @@ public class Game : MonoBehaviour
 In **Window > Package Manager** press **+**, choose **Add package from git URL** and enter
 
 ```
-https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.4.2
+https://github.com/ansekaihq/Ansekai-Unity.git#upm/v1.5.0
 ```
 
 That tag has the native libraries of every platform inside. The `main` branch has none, install a tag. Then turn on **Unity**, and **Unity WebGL** for a WebGL build, on the **SDK** page of your game in the panel, and copy the game key from the same page.
@@ -61,6 +61,7 @@ A call that got no answer has `status` 0. After `network_error` no server ran it
 | Module | Through |
 | --- | --- |
 | Accounts and guests | `client.auth`: `register`, `login`, `guest`, `upgrade`, `google`, `upgrade_google`, `logout`, `me`, the signed in `player` and `on_session` for every change of it |
+| Codes by mail | `client.auth`: `forgot_password` and `reset_password`, `verify_email`, `change_email` and `confirm_email`, see [below](#codes-by-mail). `player.verified` is true once the email is proven |
 | Player Data | `client.data`: `get`, `set` (with version checks), `increment`, `list`, `delete` |
 | Cache | `client.cache`: `get`, `set` with a time to live, `set_if_absent`, `increment`, `delete` |
 | Content | `client.content`: `load` (or `load_device_language`) the texts and remote config of the Content page, then `text(key, parameters)`, `get_int`, `get_bool`, `get_string` and the others. The device keeps the last version |
@@ -71,6 +72,26 @@ A call that got no answer has `status` 0. After `network_error` no server ran it
 | Timelines | `Timeline` draws others smoothly a little behind the room, with `Vec3` vectors in messages and state |
 
 The [docs](https://ansekai.dev) have every call with examples.
+
+## Codes by mail
+
+A player who forgot the password, proves the email or changes it gets a code by mail. The game asks for one and keeps the ticket of the answer, the player types the code, and both go back together:
+
+```csharp
+// A forgotten password, nobody is signed in
+var asked = await client.auth.forgot_password_async("aki@example.com", "tr");      // the language of the mail, or none
+var set = await client.auth.reset_password_async(asked.value, code, "a new password");
+
+// The email of the signed in player
+var proof = await client.auth.verify_email_async();
+var proven = await client.auth.confirm_email_async(proof.value, code);             // proven.player.verified
+
+// Another email. With current_code the old address got a code too, both are needed
+var change = await client.auth.change_email_async("new@example.com", password);
+var moved = await client.auth.confirm_email_async(change.value.ticket, code, old_code);
+```
+
+The game needs a mail account in the panel, `mail_off` says that it has none. `forgot_password` gives a ticket for an email nobody has too, so nobody learns who plays. A wrong code is `wrong_code`; after five of them or when its time is over it is `code_expired` and the game asks for a new one. A new password ends every session of the player, sign in with it after. A changed email ends every other session, the one of this device goes on and `on_session` tells `Upgraded`. The calls need a server of 1.21.
 
 ## Worlds and synced objects
 

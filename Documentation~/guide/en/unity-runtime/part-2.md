@@ -146,7 +146,7 @@ The functions native code calls. `[MonoPInvokeCallback]` (from `MonoPInvokeCallb
 ### `Runtime/Core/Player.cs` — the signed-in player
 
 #### `Player` (class)
-The constructor `Player(id, email)` just stores both. Fields `id` and `email` (null for a guest). `is_guest` is true when `email` is null; a guest can later be upgraded to keep its id. `Player.from_json(json)` returns null when json is null, not an object, or has no string `id`; otherwise a new `Player`. Callers: `NativeBackend.on_session`, `WebGLBackend.dispatch`, the Auth module (part 1).
+The constructor `Player(id, email, verified = false)` just stores them. Fields `id`, `email` (null for a guest) and `verified`, true once the player proved the email with a code; a server before 1.21 doesn't say it, so it stays false. `is_guest` is true when `email` is null; a guest can later be upgraded to keep its id. `Player.from_json(json)` returns null when json is null, not an object, or has no string `id`; otherwise a new `Player`. Callers: `NativeBackend.on_session`, `WebGLBackend.dispatch`, the Auth module (part 1).
 
 ### `Runtime/Core/Plugins.cs` — the Plugins module
 
@@ -235,7 +235,7 @@ Sent to the server as the name of this SDK; the game owner can turn an SDK off b
 
 ### `Runtime/Core/SessionChange.cs`
 #### `SessionReason` (enum)
-SignedIn=1, SignedOut=2, SessionEnded=3 (error is "not_signed_in" or "token_expired"), Upgraded=4 (guest got an email or Google, same player).
+SignedIn=1, SignedOut=2, SessionEnded=3 (error is "not_signed_in" or "token_expired"), Upgraded=4 (guest got an email or Google, or the player proved or changed the email, same player).
 #### `SessionChange`
 `reason`, `player` (null when nobody is signed in), `error` (only for SessionEnded). Fired through `Auth.raise`.
 

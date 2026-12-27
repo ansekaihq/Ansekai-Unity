@@ -61,7 +61,7 @@ oyun        Data.set          Calls.send         NativeBackend            libans
 
 ### 2.2 Oturum olayları
 
-`AnsekaiClient`, `auth.raise`'ı oturum dinleyicisi olarak kaydeder. Native kütüphane `SignedIn`, `SignedOut`, `SessionEnded` (sunucu bitirdi: `not_signed_in` ya da `token_expired`) ve `Upgraded` (misafir e-posta ya da Google aldı ve aynı oyuncu kaldı) olaylarını bildirir; `SessionReason` 1 ile 4, numaralar native SDK ile aynı olmalı. `NativeBackend.on_session` dinleyiciyi token ile bulur ve `poll` içinde çağırır; `Auth.on_session` tetiklenir; `Auth.player` güncellenir.
+`AnsekaiClient`, `auth.raise`'ı oturum dinleyicisi olarak kaydeder. Native kütüphane `SignedIn`, `SignedOut`, `SessionEnded` (sunucu bitirdi: `not_signed_in` ya da `token_expired`) ve `Upgraded` (misafir e-posta ya da Google aldı, ya da oyuncu e-postasını doğruladı veya değiştirdi, ve aynı oyuncu kaldı) olaylarını bildirir; `SessionReason` 1 ile 4, numaralar native SDK ile aynı olmalı. `NativeBackend.on_session` dinleyiciyi token ile bulur ve `poll` içinde çağırır; `Auth.on_session` tetiklenir; `Auth.player` güncellenir.
 
 ### 2.3 Bir oda
 

@@ -81,7 +81,7 @@ C# -> `ansekai.jslib` (Emscripten işaretçileri ve metinleri) -> `createBridge`
 | Sunucu verisi (hesaplar, odalar, dosyalar, world'ler, cache) | test sunucusu, veritabanı ve Kura | koşudan uzun yaşar; testler `unique(...)` adlar kullanır ve yaptıklarını siler |
 | Oyuncu oturumu | bellek, ya da `storage_path` / `ANSEKAI_STORAGE_FILE` verilmişse JSON dosyası | geçici dosya, `finally` içinde silinir |
 | İndirme devam durumu | hedefin yanında `<target>.part` ve `<target>.part.etag` | indirme bitene kadar |
-| Köprü durumu (`events`, `pending`, `bytes`, `moving`, `rooms`, `subscriptions`, `client`, `counter`, `known`, `leaving`, `ended`) | node sürecinin (ya da tarayıcının) belleği | köprü başına; `close()` ya da süreç sonunda gider |
+| Köprü durumu (`events`, `pending`, `bytes`, `moving`, `rooms`, `subscriptions`, `client`, `counter`, `known`, `leaving`, `keeping`, `ended`) | node sürecinin (ya da tarayıcının) belleği | köprü başına; `close()` ya da süreç sonunda gider |
 | `HostBridge` | bir `Process` + `lock_` | `WebClient` başına; `Dispose` bitirir |
 | `ansekai.jslib` | üretilmiş dosya `Runtime/Plugins/WebGL/ansekai.jslib` | `npm run build` ile yeniden yapılır |
 | `obj/`, `bin/` | MSBuild çıktısı | yeniden üretilir, elle düzenlenmez |
@@ -141,6 +141,7 @@ Bu modülde kendiliğinden toparlanacak bir şey yoktur: başarısız koşu yeni
 | `TimelineTests.cs` | native karşılaştırma için `ANSEKAI_LIB` |
 | `ClientTests.cs` (tek başına çalışan `CloseAllTests` ile), `AsyncTests.cs` | `ANSEKAI_LIB`; bazıları ayrıca `ANSEKAI_URL`, `ANSEKAI_KEY`, `ANSEKAI_KEY_OFF` |
 | `AuthTests.cs`, `ModuleTests.cs`, `StorageTests.cs` | kütüphane + sunucu + anahtar |
+| `CodeTests.cs` | sunucu istemez: native yol için `ANSEKAI_LIB`, diğeri için node ve `WebGL~/node_modules` |
 | `RoomTests.cs` | ayrıca sunucuda `unity_duel*`, `unity_pair` şablonları ve `ANSEKAI_TLS_URL`, `ANSEKAI_TLS_CA` |
 | `SyncTests.cs` | `ANSEKAI_SYNC_TEMPLATE`, `ANSEKAI_SYNC_OBJECTS_TEMPLATE` |
 | `WebGLTests.cs` | node, `WebGL~/node_modules`, sunucu, anahtar, `ANSEKAI_KEY_OFF/_NONE/_ONLY_WEBGL` |

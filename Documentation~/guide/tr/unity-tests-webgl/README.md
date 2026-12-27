@@ -45,6 +45,7 @@ CI (.github/workflows/ci.yml, release.yml)      geliştirici (dotnet test, npm t
 | `Tests~/Core.Tests/ClientTests.cs` | İstemci, `poll()`, hatalar, dispose, iptal | [bölüm 1](part-1.md#testscoretestsclienttestscs--istemci-ve-çağrı-mekanizması) |
 | `Tests~/Core.Tests/AsyncTests.cs` | Her çağrının `Task` ikizleri | [bölüm 1](part-1.md#testscoretestsasynctestscs--her-çağrının-task-ikizleri) |
 | `Tests~/Core.Tests/AuthTests.cs` | Kayıt, giriş, misafir, yükseltme, kayıtlı oturum | [bölüm 1](part-1.md#testscoretestsauthtestscs--oturum-açma-akışları) |
+| `Tests~/Core.Tests/CodeTests.cs` | Unutulan parola, doğrulanan ve değişen e-posta | [bölüm 1](part-1.md#testscoretestscodetestscs-mail-ile-gelen-kodlar) |
 | `Tests~/Core.Tests/SessionTests.cs` | Bir oturumun dosyası, yalnızca bellekteki oturumlar | [bölüm 1](part-1.md#testscoretestssessiontestscs--oturumun-durduğu-yer) |
 | `Tests~/Core.Tests/FakeServer.cs` | Bir test için küçük bir HTTP sunucusu | [bölüm 1](part-1.md#testscoretestsfakeservercs--bir-testin-sunucusu) |
 | `Tests~/Core.Tests/ModuleTests.cs` | Content, Data, Cache, Plugins, Realtime | [bölüm 1](part-1.md#testscoretestsmoduletestscs--content-data-cache-plugins-realtime) |

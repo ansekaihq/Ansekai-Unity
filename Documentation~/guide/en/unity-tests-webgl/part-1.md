@@ -333,13 +333,35 @@ Uses a temp JSON file as `storage_path`. A second client on the same file has `a
 #### `a_call_with_nobody_signed_in_is_told_so`
 `auth.me` with no session is answered by the SDK itself (no server call): `ok` true and `player` null.
 
+### `Tests~/Core.Tests/CodeTests.cs`: codes by mail
+
+Every test runs twice, on the native road and on the WebGL road, against a `FakeServer`; `Road` holds the client and what is behind it. A road whose SDK is from before the codes by mail says `unknown_method` and `needs_codes` skips the test there, so a skip with that reason means an old library in `ANSEKAI_LIB` or an old `@ansekai/web` in `WebGL~/node_modules`.
+
+#### `a_forgotten_password_is_set_anew_without_a_session`
+`forgot_password_async` gives the ticket, `reset_password_async` ends ok, nobody is signed in after it, and the server got every field by its name.
+
+#### `a_proven_and_a_changed_email_change_the_player_and_keep_the_session`
+Login, `verify_email_async` and `confirm_email_async` make `player.verified` true, `change_email_async` with `current_code` and `confirm_email_async` with both codes move the email. The events are `SignedIn, Upgraded, Upgraded` with the player as it is then.
+
+#### `what_goes_wrong_with_a_code_comes_by_its_name`
+`mail_off`, `wrong_code` and `code_expired`, and the player stays as it was.
+
+#### `a_code_for_nobody_is_refused_and_ends_no_session`
+`verify_email_async`, `change_email_async` and `confirm_email_async` with nobody signed in end with `not_signed_in`, and `on_session` says nothing.
+
+#### `a_sign_in_over_an_old_session_is_a_sign_in_on_both_roads`
+The same player signs in twice without a sign out, like after a new password by mail: the events are `SignedIn, SignedIn` and `verified` is the one of the second answer. Runs with older SDKs too.
+
+#### `a_client_that_closes_while_a_code_is_confirmed_hears_no_more_of_it`
+The answer of `confirm_email_async` comes while the client is disposed: the `Task` is cancelled and no event follows.
+
 ### `Tests~/Core.Tests/SessionTests.cs` — where a session stays
 
 `SessionFile` in a temp folder: another server or game has another file and the name never changes, the `ansekai.json` of an earlier version is taken by the first client only, `forget` leaves nothing. Two tests sign a guest in against a `FakeServer`: `a_native_client_writes_no_session_in_memory_only` (needs the library) and `a_webgl_build_keeps_the_session_in_the_page_unless_it_is_memory_only` (needs node).
 
 ### `Tests~/Core.Tests/FakeServer.cs` — a server of a test
 
-`FakeServer(answer)` listens on a free port of 127.0.0.1 with `HttpListener`. `answer(path)` gives the JSON of a path, null is a 404; `asked` has the paths in order.
+`FakeServer(answer)` listens on a free port of 127.0.0.1 with `HttpListener`. `answer(path)` gives the JSON of a path, one that starts with `{"error"` is a 400 and null a 404; `asked` has the paths in order and `sent` the last body of each.
 
 ### `Tests~/Core.Tests/ModuleTests.cs` — Content, Data, Cache, Plugins, Realtime
 
@@ -462,6 +484,9 @@ A WebGL build names itself `unity-webgl` in every HTTP call, and a game owner ha
 
 #### `PageBridge`, `a_callback_may_close_its_client_in_a_browser_too`
 An `IWebBridge` of the test that writes down what it was asked and gives the events of one poll. The first of three events disposes the client: the other answer and the session change behind it are dropped, and the next client uses no number of the last one. Needs neither node nor a server.
+
+#### `the_codes_by_mail_go_out_by_their_names_and_come_back_in_their_types`
+The five calls against `PageBridge`: the method and the parameters the bridge gets, without the ones the game left out, and the ticket, the `EmailChange` or the player the game gets back.
 
 ## Settings, constants and limits
 

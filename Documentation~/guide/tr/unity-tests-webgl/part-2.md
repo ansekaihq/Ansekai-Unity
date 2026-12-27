@@ -241,7 +241,7 @@ Eşzamanlanan (synced) bir nesne mesajını kopyalar ve `position`'ı bir triple
 - `moving` — `Map` token -> süren aktarımlar için `{done, total}`.
 - `rooms` — `Map` handle -> `{room, stops}`.
 - `subscriptions` — `Map` id -> bir gerçek zamanlı aboneliği durduran fonksiyon.
-- `client`, `counter` (abonelik id'leri ve oda tutamaçları için ortak sayaç), `known` (en son söylenen oyuncu), `leaving` (oyunun yoldaki çıkışları), `ended` (sunucunun bitirdiği oturumun olayı, onu duyan çağrı nedenini söyleyene kadar), `unwatch` (oturumu dinlemeyi durdurur).
+- `client`, `counter` (abonelik id'leri ve oda tutamaçları için ortak sayaç), `known` (en son söylenen oyuncu), `leaving` (oyunun yoldaki çıkışları), `keeping` (yoldaki yükseltmeler ve mail kodları), `ended` (sunucunun bitirdiği oturumun olayı, onu duyan çağrı nedenini söyleyene kadar), `unwatch` (oturumu dinlemeyi durdurur).
 
 İç fonksiyonlar:
 
@@ -264,10 +264,13 @@ Asenkron bir çağrı başlatır. Bir `AbortController` yapar, `pending`'e koyar
 Bir çağrıyı durdurur ve `aborted` ile bitirir, `cancel` ve `cancel_match` için.
 
 ##### `player_of(player)`
-`{id, email}` ya da `null`.
+`{id, email, verified}` ya da `null`; sunucu söylemiyorsa `verified` false olur.
+
+##### `keep(work)`
+`auth.upgrade` ya da `auth.confirm` çağrısını çalıştırır ve `{player}` verir. Çağrı sürerken `keeping` onu sayar: böyle bir çağrı hesabı değiştirir, oyuncu ve oturum aynı kalır.
 
 ##### `watch_session()`
-`client.auth.onChange`'i kaydeder. Web SDK kimin girdiğini söyler, neden değiştiğini değil; köprü nedeni önceki oyuncu `known`'dan çıkarır: `before` undefined ise bu ilk çağrıdır (kayıtlı oturum), yok sayılır; kimse yokken biri = `signedIn`; biri varken kimse = oyunun bir çıkışı yoldaysa (`leaving`) `signedOut`, değilse `ended`; misafirken misafir olmayan = `upgraded`. `{t:"session", reason, player, error}` ekler. `ended`'in hatası, bitişi duyan çağrı hangisi olduğunu söyleyene kadar `not_signed_in`'dir, bu bir sonraki poll'dan önce olur.
+`client.auth.onChange`'i kaydeder. Web SDK kimin girdiğini söyler, neden değiştiğini değil; köprü nedeni önceki oyuncu `known`'dan çıkarır: `before` undefined ise bu ilk çağrıdır (kayıtlı oturum), yok sayılır; biri = aynı oyuncuysa ve bir yükseltme ya da mail kodu yoldaysa (`keeping`) `upgraded`, değilse `signedIn`, zaten oturum açmış bir oyuncunun üstüne de; biri varken kimse = oyunun bir çıkışı yoldaysa (`leaving`) `signedOut`, değilse `ended`. `{t:"session", reason, player, error}` ekler. `ended`'in hatası, bitişi duyan çağrı hangisi olduğunu söyleyene kadar `not_signed_in`'dir, bu bir sonraki poll'dan önce olur.
 
 #### `commands` tablosu
 Her komut tek bir nesne alır. `command(name, args)` ile çağrılır.
@@ -276,7 +279,7 @@ Her komut tek bir nesne alır. `command(name, args)` ile çağrılır.
 `Ansekai` istemcisini oluşturur. `fetch`'i sarar; böylece her istek `X-Ansekai-SDK: unity-webgl/<version>` başlığını taşır (`options.version` yoksa sürüm `dev`). Bu, oyun sahibinin WebGL derlemelerini Web SDK'dan ve diğer Unity platformlarından ayrı olarak kapatabilmesini sağlar. Verilmişse `options.storage` ve `options.fetch`'i geçirir; `memoryOnly` ile client onun yerine `memoryStorage()` alır ve önceki bir çalıştırmanın sayfada bıraktığı oturum silinir. `known = undefined` yapar, `watch_session`'ı başlatır. `{version}` döndürür. `client` kullanan diğer her komuttan önce çağrılmalıdır; başka bir komut önce çağrılırsa bir JS TypeError fırlatır (host bunu bir `error` satırına çevirir). `start`'ı iki kez çağırmak, birincisini kapatmadan ikinci bir istemci oluşturur (belirsiz: bu fonksiyonda hiçbir temizlik yapılmıyor).
 
 ##### `call({token, method, params})`
-Herhangi bir metodu adıyla `run` üzerinden çalıştırır. Özel durumlar: `auth.register`, `auth.login`, `auth.guest`, `auth.google` (`idToken` ile), `auth.upgrade` (`idToken` verilmişse Google, yoksa e-posta ve parola), `auth.logout`, `auth.me`; oda rotaları `rooms.create` (template, isteğe bağlı region ve data), `rooms.list` (isteğe bağlı template ve region), `rooms.current`, `rooms.regions`. Diğer hepsi `client.auth.call(method, toWire(input), false)` çağrısına gider; `false`, bir oyuncuya ihtiyaç olup olmadığına sunucunun karar vermesi demektir (yerel SDK gibi).
+Herhangi bir metodu adıyla `run` üzerinden çalıştırır. Özel durumlar: `auth.register`, `auth.login`, `auth.guest`, `auth.google` (`idToken` ile), `auth.upgrade` (`idToken` verilmişse Google, yoksa e-posta ve parola), `auth.confirm` (oturuma yeni oyuncusunu verir; onu bilmeyen bir Web SDK `unknown_method` ile biter, mail ile gelen diğer kodlar da öyle), `auth.logout`, `auth.me`; oda rotaları `rooms.create` (template, isteğe bağlı region ve data), `rooms.list` (isteğe bağlı template ve region), `rooms.current`, `rooms.regions`. Diğer hepsi `client.auth.call(method, toWire(input), false)` çağrısına gider; `false`, bir oyuncuya ihtiyaç olup olmadığına sunucunun karar vermesi demektir (yerel SDK gibi).
 
 ##### `cancel({token})`
 O token'ın controller'ını abort eder ve hemen `status 0`, error `aborted` ile settle eder. Beklemeler ve aktarımlar gerçekten durur. Bilinmeyen ya da bitmiş token: hiçbir şey olmaz.
@@ -403,6 +406,9 @@ Bunu da `npm test` çalıştırır. `page()`, cevaplarını testin teker teker b
 - Kapanan bir client'ın cevabı, ikisi de aynı token'ı kullansa bile ondan sonrakine ulaşmaz ve baytları gider.
 - Durdurulan bir indirme bayt ve ilerleme bırakmaz.
 - Sunucunun bitirdiği oturum hatasıyla `ended`, oyunun çıkış yaptığı `signedOut` olarak gelir.
+- Oturum açmış bir oyuncunun üstüne giriş, aynı oyuncu için de `signedIn` olarak gelir; yalnızca yükseltme `upgraded` olur.
+- Doğru olan bir mail kodu, doğrulanan ve değişen e-posta için yeni oyuncuyla `upgraded` olarak gelir. Bunları bilmeyen bir Web SDK ile atlanır.
+- Mail ile gelen kodlardan önceki bir Web SDK başlar ve böyle bir çağrıyı `unknown_method` ile bitirir.
 - Katılırken oyunun bıraktığı bir oda terk edilir.
 
 ## Ayarlar, sabitler ve sınırlar

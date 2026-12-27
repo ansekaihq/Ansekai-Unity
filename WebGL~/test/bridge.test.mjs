@@ -111,6 +111,81 @@ test("a session says whether the game or the server ended it", async () => {
   assert.deepEqual(reasons(), [[1, null], [2, null]]);
 });
 
+test("a sign in over a player who is here is a sign in, only an upgrade keeps the player", async () => {
+  const server = page();
+  const { bridge, next, start, poll } = server;
+  const account = { id: "p", email: "hero@example.com", guest: false, verified: false };
+  const login = async (token, player) => {
+    bridge.command("call", { token: 1, method: "auth.login", params: { email: player.email, password: "a good password" } });
+    (await next("/api/players/login")).answer({ token, player });
+    await later();
+  };
+
+  start();
+  await later();
+  await guest(server, 1, "p");
+  bridge.command("call", { token: 1, method: "auth.upgrade", params: { email: account.email, password: "a good password" } });
+  (await next("/api/players/upgrade")).answer({ player: account });
+  await later();
+
+  // A new password by mail proves the email too and ends the session, the game signs in without having heard of either
+  await login("two", { ...account, verified: true });
+
+  await guest(server, 1, "other");
+  await login("three", account);
+  assert.deepEqual(poll().filter((event) => event.t === "session").map((event) => [event.reason, event.player.id, event.player.verified]), [
+    [1, "p", false],
+    [4, "p", false],
+    [1, "p", true],
+    [1, "other", false],
+    [1, "p", false],
+  ]);
+});
+
+// @ansekai/web has them from the version after 1.3.2 on
+const codes = "confirmEmail" in new web.Ansekai({ url: "http://game.test", gameKey: "key", storage: web.memoryStorage() }).auth;
+
+test("a code by mail that was right gives the session its new player", { skip: !codes && "this Web SDK is from before the codes by mail" }, async () => {
+  const { bridge, next, start, poll } = page();
+  const player = { id: "p", email: "hero@example.com", guest: false, verified: false };
+
+  start();
+  await later();
+  bridge.command("call", { token: 1, method: "auth.login", params: { email: player.email, password: "a good password" } });
+  (await next("/api/players/login")).answer({ token: "t", player });
+  await later();
+
+  const proven = { ...player, verified: true };
+  const moved = { ...proven, email: "new@example.com" };
+
+  for (const now of [proven, moved]) {
+    bridge.command("call", { token: 2, method: "auth.confirm", params: { ticket: "one", code: "ABCD EFGH" } });
+    (await next("/api/players/confirm")).answer({ player: now });
+    await later();
+  }
+
+  const said = ({ id, email, verified }) => ({ id, email, verified });
+
+  assert.deepEqual(poll().filter((event) => event.t === "session").map((event) => [event.reason, event.player]), [[1, said(player)], [4, said(proven)], [4, said(moved)]]);
+  assert.deepEqual(bridge.command("player").player, said(moved));
+});
+
+test("a Web SDK from before the codes by mail starts and says that it doesn't know them", async () => {
+  class Older extends web.Ansekai {
+    constructor(options) {
+      super(options);
+      this.auth.confirmEmail = undefined;
+    }
+  }
+
+  const { bridge, start, poll } = page({ ...web, Ansekai: Older });
+
+  start();
+  bridge.command("call", { token: 1, method: "auth.confirm", params: { ticket: "one", code: "ABCD EFGH" } });
+  await later();
+  assert.deepEqual(poll().map((event) => [event.token, event.error]), [[1, "unknown_method"]]);
+});
+
 test("a room the game let go while it was joined is left", async () => {
   let joined;
   let left = 0;

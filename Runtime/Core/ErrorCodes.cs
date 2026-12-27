@@ -7,6 +7,16 @@ namespace ansekai
         public const string kTokenExpired = "token_expired";
         public const string kKeyNotFound = "key_not_found";
         public const string kEmailTaken = "email_taken";
+
+        // Codes by mail: the game has no mail account in the panel, the code is wrong, and the ticket is over after five wrong codes or when its time is up
+        public const string kMailOff = "mail_off";
+        public const string kWrongCode = "wrong_code";
+        public const string kCodeExpired = "code_expired";
+
+        // The email is proven already, and a player without a password proves it before changing it
+        public const string kAlreadyVerified = "already_verified";
+        public const string kVerifyFirst = "verify_first";
+
         public const string kPathNotFound = "path_not_found";
         public const string kNoContent = "no_content";
         public const string kKeyExists = "key_exists";

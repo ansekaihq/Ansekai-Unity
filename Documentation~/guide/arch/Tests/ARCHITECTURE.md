@@ -81,7 +81,7 @@ C# -> `ansekai.jslib` (Emscripten pointers and strings) -> `createBridge` -> Web
 | Server data (accounts, rooms, files, worlds, cache) | the test server, its database and Kura | outlives the run; tests use `unique(...)` names and delete what they make |
 | Session of a player | memory, or a JSON file when `storage_path` / `ANSEKAI_STORAGE_FILE` is set | temp file, deleted in `finally` |
 | Download resume state | `<target>.part` and `<target>.part.etag` next to the target | until the download completes |
-| Bridge state (`events`, `pending`, `bytes`, `moving`, `rooms`, `subscriptions`, `client`, `counter`, `known`, `leaving`, `ended`) | memory of the node process (or the browser) | per bridge; gone on `close()` or process end |
+| Bridge state (`events`, `pending`, `bytes`, `moving`, `rooms`, `subscriptions`, `client`, `counter`, `known`, `leaving`, `keeping`, `ended`) | memory of the node process (or the browser) | per bridge; gone on `close()` or process end |
 | `HostBridge` | one `Process` + `lock_` | per `WebClient`; `Dispose` ends it |
 | `ansekai.jslib` | generated file `Runtime/Plugins/WebGL/ansekai.jslib` | rebuilt by `npm run build` |
 | `obj/`, `bin/` | MSBuild output | regenerated, never edited |
@@ -141,6 +141,7 @@ There is nothing to recover in this module itself: a failed run is run again. Se
 | `TimelineTests.cs` | `ANSEKAI_LIB` for the native comparison |
 | `ClientTests.cs` (with `CloseAllTests`, which runs alone), `AsyncTests.cs` | `ANSEKAI_LIB`; some also `ANSEKAI_URL`, `ANSEKAI_KEY`, `ANSEKAI_KEY_OFF` |
 | `AuthTests.cs`, `ModuleTests.cs`, `StorageTests.cs` | library + server + key |
+| `CodeTests.cs` | no server: `ANSEKAI_LIB` for the native road, node and `WebGL~/node_modules` for the other |
 | `RoomTests.cs` | plus server templates `unity_duel*`, `unity_pair`, and `ANSEKAI_TLS_URL`, `ANSEKAI_TLS_CA` |
 | `SyncTests.cs` | `ANSEKAI_SYNC_TEMPLATE`, `ANSEKAI_SYNC_OBJECTS_TEMPLATE` |
 | `WebGLTests.cs` | node, `WebGL~/node_modules`, server, key, `ANSEKAI_KEY_OFF/_NONE/_ONLY_WEBGL` |

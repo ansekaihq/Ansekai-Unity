@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 
-// A server of a test on this machine: the answer of a path is JSON, a path without one is a 404
+// A server of a test on this machine: the answer of a path is JSON, one that is an error is a 400 and a path without one a 404
 public sealed class FakeServer : IDisposable
 {
     readonly HttpListener listener_ = new HttpListener();
@@ -15,6 +16,9 @@ public sealed class FakeServer : IDisposable
 
     // The paths that were asked, in order
     public readonly ConcurrentQueue<string> asked = new ConcurrentQueue<string>();
+
+    // The last body that came to a path
+    public readonly ConcurrentDictionary<string, string> sent = new ConcurrentDictionary<string, string>();
 
     public FakeServer(Func<string, string> answer)
     {
@@ -50,8 +54,13 @@ public sealed class FakeServer : IDisposable
             byte[] body = Encoding.UTF8.GetBytes(text ?? "{\"error\":\"not_found\"}");
 
             asked.Enqueue(path);
-            await context.Request.InputStream.CopyToAsync(System.IO.Stream.Null);
-            context.Response.StatusCode = text == null ? 404 : 200;
+
+            using (var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8))
+            {
+                sent[path] = await reader.ReadToEndAsync();
+            }
+
+            context.Response.StatusCode = text == null ? 404 : text.StartsWith("{\"error\"") ? 400 : 200;
             context.Response.ContentType = "application/json";
             context.Response.ContentLength64 = body.Length;
             await context.Response.OutputStream.WriteAsync(body);

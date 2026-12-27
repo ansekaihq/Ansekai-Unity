@@ -309,14 +309,23 @@ Via private `account` -> methods `auth.register`, `auth.login`, `auth.upgrade` w
 #### `google(id_token, done)` / `upgrade_google(id_token, done)`
 `auth.google` / `auth.upgrade` with `{"idToken"}`. The game must have Google on and the client ID set in the panel. A new Google account becomes a player; a player who registered its email gets it. `upgrade_google` keeps the guest's id and saves.
 
+#### `EmailChange` (class)
+What `change_email` answers: `ticket`, and `current_code`, true when the address the account has now got a code of its own. `from_json` returns null if the JSON is not an object.
+
+#### `forgot_password(email, done, language = null)` / `reset_password(ticket, code, password, done)`
+`auth.forgot` with `{"email","locale"}` mails a code, the value of the `Reply<string>` is the ticket. It comes for an email nobody has too, so nobody learns who plays. `auth.reset` with `{"ticket","code","password"}` sets the new password; it signs nobody in and ends every session of the player. Neither needs a signed-in player.
+
+#### `verify_email(done, language = null)` / `change_email(email, password, done, language = null)` / `confirm_email(ticket, code, done, current_code = null)`
+`auth.verify` mails a code to the signed-in player and gives a ticket. `auth.email` with `{"email","password","locale"}` asks for another email, a code goes to the new address, and one to the old when the player proved that. `auth.confirm` with `{"ticket","code","currentCode"}` finishes either of them: the answer names the player with `verified` true, the session goes on and `on_session` tells `Upgraded`. After a change every other session of the player ends. A player who only signs in with Google has no password: a proven email is enough, `verify_first` asks for the proof. A guest has no email and gets `no_email`, a wrong password is `invalid_credentials` and an address of another player `email_taken`.
+
 #### `logout(done)`
 `auth.logout`. The player is gone from this device even when the server can not be reached.
 
 #### `me(done)`
 `auth.me`: asks the server who is signed in.
 
-#### `raise(SessionChange)` (internal), `account(...)`, `send(...)` (private)
-`send` throws on null `done`, serializes parameters (null allowed) and calls `backend_.call`, wrapping the result into `AuthResult`. Each public method returns the request id (0 = could not start).
+#### `raise(SessionChange)` (internal), `account(...)`, `mail_code(...)`, `send(...)` (private)
+`send` throws on null `done`, serializes parameters (null allowed) and calls `backend_.call`, wrapping the result into `AuthResult`. `mail_code` adds the language and reads the ticket of the answer. Each public method returns the request id (0 = could not start).
 
 ### `Runtime/Core/Cache.cs` — values that go away
 
@@ -377,7 +386,7 @@ A header comment gives the rules: each callback call has a `*_async` twin return
 
 Entries (names; parameters are those of the callback method with an added optional `cancel`):
 - `AnsekaiClient.call_async(method, params_json=null)`.
-- `Auth`: `register_async`, `login_async`, `guest_async`, `upgrade_async`, `google_async`, `upgrade_google_async`, `logout_async`, `me_async`.
+- `Auth`: `register_async`, `login_async`, `guest_async`, `upgrade_async`, `google_async`, `upgrade_google_async`, `forgot_password_async`, `reset_password_async`, `verify_email_async`, `change_email_async`, `confirm_email_async`, `logout_async`, `me_async`.
 - `Data`: `get_async`, `list_async`, `set_async`, `delete_async`, `increment_async`.
 - `Cache`: `get_async`, `set_async`, `set_if_absent_async`, `delete_async`, `increment_async`.
 - `Content`: `load_async`.
@@ -445,6 +454,11 @@ Compiled except in a WebGL player. `internal static class Native`.
 | `kTokenExpired` | token_expired | Session token ran out |
 | `kKeyNotFound` | key_not_found | Key missing |
 | `kEmailTaken` | email_taken | Email already registered |
+| `kMailOff` | mail_off | The game has no mail account in the panel, no code can go out |
+| `kWrongCode` | wrong_code | The code is not the one of the mail |
+| `kCodeExpired` | code_expired | Five wrong codes, a ticket whose time is over or one used already: ask for a new code |
+| `kAlreadyVerified` | already_verified | The email is proven already |
+| `kVerifyFirst` | verify_first | A player without a password proves the email before changing it |
 | `kPathNotFound` | path_not_found | Realtime path missing |
 | `kNoContent` | no_content | Game published no texts/config |
 | `kKeyExists` | key_exists | `set_if_absent` lost |
@@ -466,6 +480,8 @@ Compiled except in a WebGL player. `internal static class Native`.
 
 - Callbacks only run inside `poll`. If nothing polls (no `AnsekaiBehaviour.Update`, or the client was never touched so `client_` is null), nothing completes.
 - Never `.Wait()` / `.Result` on the `*_async` Tasks: deadlock, since the Task completes in `poll`.
+- The codes by mail are methods of `ansekai_call` like every call of `Auth`, `Native.cs` has no function of their own for them. A native library or a Web SDK from before them ends such a call with `unknown_method`, the client starts and does the rest as always.
+- `Auth.player` is the player of the last sign in or `Upgraded` on this device. An email proven on another device shows in `me`, and `verify_email` says `already_verified`.
 - `AnsekaiBehaviour.client` is lazy; `Update` only polls an existing client.
 - `OnDestroy` disposes the client; waiting callbacks are dropped, they do not run with `aborted`.
 - A null string in `JsonValue.set(key, string)` omits the field; this is deliberate for optional parameters. Use `kNull` for a real null.

@@ -29,6 +29,7 @@ export function createBridge(web, options = {}) {
   let counter = 0;
   let known = null; // The player the game was told about last
   let leaving = 0; // Sign outs of the game on their way, a player who goes without one was signed out by the server
+  let keeping = 0; // Upgrades and codes by mail on their way, they change the account and the player stays
   let ended = null; // The event of a session the server ended, its error comes with the call that heard it
   let unwatch = null;
 
@@ -110,7 +111,18 @@ export function createBridge(web, options = {}) {
   }
 
   function player_of(player) {
-    return player ? { id: player.id, email: player.email } : null;
+    return player ? { id: player.id, email: player.email, verified: !!player.verified } : null;
+  }
+
+  // An upgrade or a code by mail: the same player gets another account and the session goes on
+  async function keep(work) {
+    keeping++;
+
+    try {
+      return { player: await work() };
+    } finally {
+      keeping--;
+    }
   }
 
   // The Web SDK tells who is signed in, not why it changed: the game gets the reason from what came before
@@ -127,12 +139,10 @@ export function createBridge(web, options = {}) {
 
       let reason = null;
 
-      if (!before && player) {
-        reason = kSession.signedIn;
-      } else if (before && !player) {
+      if (player) {
+        reason = keeping > 0 && before?.id === player.id ? kSession.upgraded : kSession.signedIn;
+      } else if (before) {
         reason = leaving > 0 ? kSession.signedOut : kSession.ended;
-      } else if (before && player && before.guest && !player.guest) {
-        reason = kSession.upgraded;
       }
 
       if (reason) {
@@ -184,7 +194,15 @@ export function createBridge(web, options = {}) {
           case "auth.google":
             return { player: await client.auth.google(input.idToken) };
           case "auth.upgrade":
-            return { player: input.idToken !== undefined ? await client.auth.upgradeGoogle(input.idToken) : await client.auth.upgrade(input.email, input.password) };
+            return await keep(() => (input.idToken !== undefined ? client.auth.upgradeGoogle(input.idToken) : client.auth.upgrade(input.email, input.password)));
+          // The other codes by mail change nothing here and go the way of every method, this one gives the session its new player
+          case "auth.confirm":
+            // Up to 1.3.2 the Web SDK knows none of them
+            if (!client.auth.confirmEmail) {
+              throw new AnsekaiError("unknown_method");
+            }
+
+            return await keep(() => client.auth.confirmEmail(input.ticket, input.code, input.currentCode));
           case "auth.logout":
             leaving++;
 

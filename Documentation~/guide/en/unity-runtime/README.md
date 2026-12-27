@@ -52,7 +52,7 @@ Some project words you will meet:
 | `Runtime/Core/SessionFile.cs` | The file a session stays in, one for each server and game | [part 1](part-1.md#runtimecoresessionfilecs--the-file-a-session-stays-in) |
 | `Runtime/Core/ErrorCodes.cs` | Error code strings | [part 1](part-1.md#runtimecoreerrorcodescs--error-code-strings) |
 | `Runtime/Core/JsonValue.cs` | Small JSON tree, reader and writer | [part 1](part-1.md#runtimecorejsonvaluecs--a-small-json-library) |
-| `Runtime/Core/Auth.cs` | Accounts, guests, Google, session events, the signed-in player | [part 1](part-1.md#runtimecoreauthcs--accounts-and-guests) |
+| `Runtime/Core/Auth.cs` | Accounts, guests, Google, codes by mail, session events, the signed-in player | [part 1](part-1.md#runtimecoreauthcs--accounts-and-guests) |
 | `Runtime/Core/Cache.cs` | Values that go away: counters, locks, shared short-lived values | [part 1](part-1.md#runtimecorecachecs--values-that-go-away) |
 | `Runtime/Core/Content.cs` | Texts per language and remote config | [part 1](part-1.md#runtimecorecontentcs--texts-and-remote-config) |
 | `Runtime/Core/Data.cs` | Player Data: saves of the signed-in player | [part 1](part-1.md#runtimecoredatacs--player-data) |

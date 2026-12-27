@@ -146,7 +146,7 @@ Native kodun çağırdığı fonksiyonlar. `[MonoPInvokeCallback]` (`MonoPInvoke
 ### `Runtime/Core/Player.cs` — giriş yapmış oyuncu
 
 #### `Player` (class)
-`Player(id, email)` kurucusu ikisini de saklar. `id` ve `email` alanları (misafir için `email` null). `email` null ise `is_guest` true'dur; bir misafir daha sonra id'sini koruyarak yükseltilebilir. `Player.from_json(json)`, json null ise, nesne değilse ya da metin tipinde `id` yoksa null döndürür; aksi hâlde yeni bir `Player`. Çağıranlar: `NativeBackend.on_session`, `WebGLBackend.dispatch`, Auth modülü (bölüm 1).
+`Player(id, email, verified = false)` kurucusu bunları saklar. Alanlar: `id`, `email` (misafir için null) ve oyuncu e-postasını bir kodla doğruladığında true olan `verified`; 1.21'den önceki bir sunucu bunu söylemez, false kalır. `email` null ise `is_guest` true'dur; bir misafir daha sonra id'sini koruyarak yükseltilebilir. `Player.from_json(json)`, json null ise, nesne değilse ya da metin tipinde `id` yoksa null döndürür; aksi hâlde yeni bir `Player`. Çağıranlar: `NativeBackend.on_session`, `WebGLBackend.dispatch`, Auth modülü (bölüm 1).
 
 ### `Runtime/Core/Plugins.cs` — Plugins modülü
 
@@ -235,7 +235,7 @@ Sunucuya bu SDK'nın adı olarak gönderilir; oyun sahibi bir SDK'yı bu adla ka
 
 ### `Runtime/Core/SessionChange.cs`
 #### `SessionReason` (enum)
-SignedIn=1, SignedOut=2, SessionEnded=3 (error "not_signed_in" ya da "token_expired"), Upgraded=4 (misafir bir e-posta ya da Google aldı, aynı oyuncu).
+SignedIn=1, SignedOut=2, SessionEnded=3 (error "not_signed_in" ya da "token_expired"), Upgraded=4 (misafir bir e-posta ya da Google aldı, ya da oyuncu e-postasını doğruladı veya değiştirdi, aynı oyuncu).
 #### `SessionChange`
 `reason`, `player` (kimse giriş yapmamışsa null), `error` (yalnızca SessionEnded için). `Auth.raise` ile tetiklenir.
 

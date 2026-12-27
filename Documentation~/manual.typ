@@ -191,6 +191,18 @@ client.auth.on_session += change => Debug.Log(change.reason);          // every 
 
 A guest that is upgraded keeps its id and everything it saved.
 
+A game with a mail account in the panel sends codes by mail: for a forgotten password, to prove an email and to change it. The call that asks gives a ticket, the ticket and the code of the player go back together.
+
+```csharp
+var asked = await client.auth.forgot_password_async("aki@example.com");
+await client.auth.reset_password_async(asked.value, code, "a new password");
+
+var proof = await client.auth.verify_email_async();                    // the signed-in player
+await client.auth.confirm_email_async(proof.value, code);              // player.verified is true now
+```
+
+A wrong code is `wrong_code`, after five of them or when its time is over it is `code_expired`. `mail_off` says that the game has no mail account.
+
 == Player Data
 
 `client.data` keeps the saves of the signed-in player. A `version` makes a write fail with `version_conflict` if another device changed the value first.
@@ -327,9 +339,14 @@ All types are in the `ansekai` namespace.
   ([`login(email, password, done)`], [Signs in.]),
   ([`guest(done)`], [Creates a guest and signs it in.]),
   ([`upgrade(email, password, done)`], [Gives the signed-in guest an email and a password.]),
+  ([`forgot_password(email, done, language)`], [Mails a code for a new password and gives a ticket.]),
+  ([`reset_password(ticket, code, password, done)`], [Sets the new password. Every session of the player ends.]),
+  ([`verify_email(done, language)`], [Mails a code to the signed-in player and gives a ticket.]),
+  ([`change_email(email, password, done, language)`], [Asks to move the account to another email and gives an `EmailChange` (`ticket`, `current_code`).]),
+  ([`confirm_email(ticket, code, done, current_code)`], [Finishes either of the two. With `current_code` of the change the code of the old address is needed too.]),
   ([`logout(done)`], [Signs out.]),
   ([`me(done)`], [Asks the server who is signed in.]),
-  ([`player`], [The signed-in `Player` (`id`, `email`, `is_guest`), or null.]),
+  ([`player`], [The signed-in `Player` (`id`, `email`, `is_guest`, `verified`), or null.]),
   ([`on_session`], [Event raised on every change of the session, with a `SessionReason`.]),
 ))
 

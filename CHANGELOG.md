@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- Accounts: codes by mail. `auth.forgot_password` and `auth.reset_password` set a forgotten password anew, `auth.verify_email` and `auth.confirm_email` prove the email of a player, `auth.change_email` moves the account to another one. All five have `_async` twins and work in WebGL builds too. The codes come from the mail account a game connects in the panel. Needs a server of 1.21.
+- Accounts: `Player` has `verified`, true once the player proved the email. `on_session` tells `Upgraded` when an email was proven or changed.
+- Accounts: `ErrorCodes` has `kMailOff`, `kWrongCode`, `kCodeExpired`, `kAlreadyVerified` and `kVerifyFirst`.
+- Accounts: in a WebGL build a sign in over a player who is signed in already tells `SignedIn`, like on every other platform. It told nothing, or `Upgraded` when that player was a guest.
+- On Ansekai-Native 1.5.0 and, in a WebGL build, @ansekai/web 1.4.0. The calls with codes need a server of Ansekai 1.21.
+
 ## 1.4.2
 
 - Fixed: a new connection carries no call before the server answered on it once. On a network that lets a connection open and swallows what goes on it no write is lost there anymore, the calls go over HTTP meanwhile and a room takes its WebSocket after 4 seconds.

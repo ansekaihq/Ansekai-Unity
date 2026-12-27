@@ -241,7 +241,7 @@ Inside, from `web` it takes `Ansekai`, `AnsekaiError`, `Vector3`. State (all pri
 - `moving` — `Map` token -> `{done, total}` for running transfers.
 - `rooms` — `Map` handle -> `{room, stops}`.
 - `subscriptions` — `Map` id -> function that stops a realtime subscription.
-- `client`, `counter` (shared counter for subscription ids and room handles), `known` (last player told about), `leaving` (sign outs of the game on their way), `ended` (the event of a session the server ended, until the call that heard it says why), `unwatch` (stops listening to the session).
+- `client`, `counter` (shared counter for subscription ids and room handles), `known` (last player told about), `leaving` (sign outs of the game on their way), `keeping` (upgrades and codes by mail on their way), `ended` (the event of a session the server ended, until the call that heard it says why), `unwatch` (stops listening to the session).
 
 Inner functions:
 
@@ -264,10 +264,13 @@ Starts an async call. Makes an `AbortController`, stores it in `pending`, calls 
 Aborts a call and ends it with `aborted`, for `cancel` and `cancel_match`.
 
 ##### `player_of(player)`
-`{id, email}` or `null`.
+`{id, email, verified}` or `null`, `verified` is false when the server doesn't say it.
+
+##### `keep(work)`
+Runs `auth.upgrade` or `auth.confirm` and gives `{player}`. `keeping` counts it while it runs: such a call changes the account, the player and the session stay.
 
 ##### `watch_session()`
-Registers `client.auth.onChange`. The Web SDK says who is signed in, not why it changed, so the bridge works out the reason from the previous player `known`: `before` undefined means this is the first call (saved session), ignore; no one then someone = `signedIn`; someone then no one = `signedOut` while a sign out of the game is on its way (`leaving`), else `ended`; guest then non-guest = `upgraded`. It pushes `{t:"session", reason, player, error}`. The error of `ended` is `not_signed_in` until the call that heard of the end says which one it was, that happens before the next poll.
+Registers `client.auth.onChange`. The Web SDK says who is signed in, not why it changed, so the bridge works out the reason from the previous player `known`: `before` undefined means this is the first call (saved session), ignore; someone = `upgraded` when it is the same player and an upgrade or a code by mail is on its way (`keeping`), else `signedIn`, over a player who was signed in already too; someone then no one = `signedOut` while a sign out of the game is on its way (`leaving`), else `ended`. It pushes `{t:"session", reason, player, error}`. The error of `ended` is `not_signed_in` until the call that heard of the end says which one it was, that happens before the next poll.
 
 #### The `commands` table
 Each command takes one object. Called through `command(name, args)`.
@@ -276,7 +279,7 @@ Each command takes one object. Called through `command(name, args)`.
 Creates the `Ansekai` client. Wraps `fetch` so every request carries the header `X-Ansekai-SDK: unity-webgl/<version>` (version `dev` if no `options.version`). This lets the game owner turn off WebGL builds apart from the Web SDK and other Unity platforms. Passes `options.storage` and `options.fetch` if given; with `memoryOnly` the client gets `memoryStorage()` instead and the session an earlier run left in the page is removed. Sets `known = undefined`, starts `watch_session`. Returns `{version}`. Must be called before every other command that uses `client`; calling another command first throws a JS TypeError (the host turns it into an `error` line). Calling `start` twice makes a second client without closing the first (unclear: no cleanup is done in this function).
 
 ##### `call({token, method, params})`
-Runs any method by name through `run`. Special cases: `auth.register`, `auth.login`, `auth.guest`, `auth.google` (with `idToken`), `auth.upgrade` (Google if `idToken` is given, else email and password), `auth.logout`, `auth.me`; room routes `rooms.create` (template, optional region and data), `rooms.list` (optional template and region), `rooms.current`, `rooms.regions`. All others go to `client.auth.call(method, toWire(input), false)`; the `false` means the server decides whether a player is needed (like the native SDK).
+Runs any method by name through `run`. Special cases: `auth.register`, `auth.login`, `auth.guest`, `auth.google` (with `idToken`), `auth.upgrade` (Google if `idToken` is given, else email and password), `auth.confirm` (it gives the session its new player; a Web SDK without it ends with `unknown_method`, the other codes by mail do too), `auth.logout`, `auth.me`; room routes `rooms.create` (template, optional region and data), `rooms.list` (optional template and region), `rooms.current`, `rooms.regions`. All others go to `client.auth.call(method, toWire(input), false)`; the `false` means the server decides whether a player is needed (like the native SDK).
 
 ##### `cancel({token})`
 Aborts the controller of that token and settles it at once with `status 0`, error `aborted`. Waits and transfers stop for real. Unknown or ended token: nothing.
@@ -403,6 +406,9 @@ Also run by `npm test`. `page()` makes a bridge on the real Web SDK with a fetch
 - An answer for a client that closed doesn't reach the one after it, although both used the same token, and its bytes are gone.
 - A download that was stopped leaves no bytes and no progress.
 - A session the server ended comes as `ended` with its error, one the game signed out as `signedOut`.
+- A sign in over a player who is signed in comes as `signedIn`, for the same player too, and only an upgrade as `upgraded`.
+- A code by mail that was right comes as `upgraded` with the new player, for a proven and for a changed email. Skipped with a Web SDK that has none.
+- A Web SDK from before the codes by mail starts and ends such a call with `unknown_method`.
 - A room the game let go while it was joined is left.
 
 ## Settings, constants and limits

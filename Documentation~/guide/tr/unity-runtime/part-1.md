@@ -309,14 +309,23 @@ Bu cihazın oturum açmış oyuncusu, sunucuya sormadan (`backend_.player_json()
 #### `google(id_token, done)` / `upgrade_google(id_token, done)`
 `{"idToken"}` ile `auth.google` / `auth.upgrade`. Oyunda Google açık olmalı ve client ID panelde ayarlanmış olmalı. Yeni bir Google hesabı oyuncu olur; e-postasını kaydetmiş bir oyuncu onu alır. `upgrade_google`, misafirin kimliğini ve kayıtlarını korur.
 
+#### `EmailChange` (sınıf)
+`change_email` çağrısının cevabı: `ticket` ve `current_code`; hesabın şu anki adresine de ayrı bir kod gittiyse `current_code` true olur. `from_json`, JSON bir nesne değilse null döndürür.
+
+#### `forgot_password(email, done, language = null)` / `reset_password(ticket, code, password, done)`
+`{"email","locale"}` ile `auth.forgot` mail ile bir kod gönderir, `Reply<string>`'in değeri ticket'tır. Kimsede olmayan bir e-posta için de gelir, böylece kimin oynadığı öğrenilemez. `{"ticket","code","password"}` ile `auth.reset` yeni parolayı koyar; kimseye oturum açmaz ve oyuncunun bütün oturumlarını bitirir. İkisi de oturum açmış bir oyuncu istemez.
+
+#### `verify_email(done, language = null)` / `change_email(email, password, done, language = null)` / `confirm_email(ticket, code, done, current_code = null)`
+`auth.verify`, oturum açmış oyuncuya mail ile bir kod gönderir ve ticket verir. `{"email","password","locale"}` ile `auth.email` başka bir e-posta ister; yeni adrese bir kod gider, oyuncu eskisini doğruladıysa ona da bir kod gider. `{"ticket","code","currentCode"}` ile `auth.confirm` ikisinden birini bitirir: cevap oyuncuyu `verified` true olarak verir, oturum sürer ve `on_session` `Upgraded` der. Bir değişiklikten sonra oyuncunun diğer bütün oturumları biter. Yalnızca Google ile giren oyuncunun parolası yoktur: doğrulanmış bir e-posta yeter, `verify_first` önce doğrulamayı ister. Misafirin e-postası yoktur ve `no_email` alır, yanlış parola `invalid_credentials`, başka bir oyuncunun adresi `email_taken` olur.
+
 #### `logout(done)`
 `auth.logout`. Sunucuya ulaşılamasa bile oyuncu bu cihazdan gider.
 
 #### `me(done)`
 `auth.me`: sunucuya kimin oturum açtığını sorar.
 
-#### `raise(SessionChange)` (internal), `account(...)`, `send(...)` (özel)
-`send`, null `done` için hata fırlatır, parametreleri serileştirir (null olabilir) ve `backend_.call` çağırır, sonucu `AuthResult` içine sarar. Her public metot istek kimliğini döndürür (0 = başlatılamadı).
+#### `raise(SessionChange)` (internal), `account(...)`, `mail_code(...)`, `send(...)` (özel)
+`send`, null `done` için hata fırlatır, parametreleri serileştirir (null olabilir) ve `backend_.call` çağırır, sonucu `AuthResult` içine sarar. `mail_code` dili ekler ve cevabın ticket'ını okur. Her public metot istek kimliğini döndürür (0 = başlatılamadı).
 
 ### `Runtime/Core/Cache.cs` — kaybolan değerler
 
@@ -377,7 +386,7 @@ Bir başlık yorumu kuralları verir: callback'li her çağrının `Task` dönd�
 
 Girdiler (isimler; parametreler, eklenmiş isteğe bağlı `cancel` ile callback metodunun parametreleridir):
 - `AnsekaiClient.call_async(method, params_json=null)`.
-- `Auth`: `register_async`, `login_async`, `guest_async`, `upgrade_async`, `google_async`, `upgrade_google_async`, `logout_async`, `me_async`.
+- `Auth`: `register_async`, `login_async`, `guest_async`, `upgrade_async`, `google_async`, `upgrade_google_async`, `forgot_password_async`, `reset_password_async`, `verify_email_async`, `change_email_async`, `confirm_email_async`, `logout_async`, `me_async`.
 - `Data`: `get_async`, `list_async`, `set_async`, `delete_async`, `increment_async`.
 - `Cache`: `get_async`, `set_async`, `set_if_absent_async`, `delete_async`, `increment_async`.
 - `Content`: `load_async`.
@@ -445,6 +454,11 @@ iOS player'da `"__Internal"` (native SDK uygulamaya bağlanır), diğerlerinde `
 | `kTokenExpired` | token_expired | Oturum token'ının süresi doldu |
 | `kKeyNotFound` | key_not_found | Key eksik |
 | `kEmailTaken` | email_taken | E-posta zaten kayıtlı |
+| `kMailOff` | mail_off | Oyunun panelde bir mail hesabı yok, kod gönderilemez |
+| `kWrongCode` | wrong_code | Kod, maildeki kod değil |
+| `kCodeExpired` | code_expired | Beş yanlış kod, süresi dolmuş ya da kullanılmış bir ticket: yeni bir kod iste |
+| `kAlreadyVerified` | already_verified | E-posta zaten doğrulanmış |
+| `kVerifyFirst` | verify_first | Parolası olmayan oyuncu, e-postayı değiştirmeden önce doğrular |
 | `kPathNotFound` | path_not_found | Realtime yolu eksik |
 | `kNoContent` | no_content | Oyun metin/yapılandırma yayınlamadı |
 | `kKeyExists` | key_exists | `set_if_absent` kaybetti |
@@ -466,6 +480,8 @@ iOS player'da `"__Internal"` (native SDK uygulamaya bağlanır), diğerlerinde `
 
 - Callback'ler yalnızca `poll` içinde çalışır. Hiçbir şey poll etmiyorsa (`AnsekaiBehaviour.Update` yok ya da client'a hiç dokunulmadığı için `client_` null), hiçbir şey tamamlanmaz.
 - `*_async` Task'ları üzerinde asla `.Wait()` / `.Result` kullanma: kilitlenir, çünkü Task `poll` içinde tamamlanır.
+- Mail ile gelen kodların çağrıları, `Auth`'un her çağrısı gibi `ansekai_call`'ın metotlarıdır; `Native.cs` içinde kendi fonksiyonları yoktur. Onlardan önceki bir native kütüphane ya da Web SDK böyle bir çağrıyı `unknown_method` ile bitirir, client her zamanki gibi başlar ve geri kalanını yapar.
+- `Auth.player`, bu cihazdaki son girişin ya da `Upgraded`'ın oyuncusudur. Başka bir cihazda doğrulanan e-posta `me` ile görünür, `verify_email` ise `already_verified` der.
 - `AnsekaiBehaviour.client` tembeldir; `Update` yalnızca var olan bir client'ı poll eder.
 - `OnDestroy` client'ı dispose eder; bekleyen callback'ler düşürülür, `aborted` ile çalışmazlar.
 - `JsonValue.set(key, string)` içindeki null bir string alanı dışarıda bırakır; bu isteğe bağlı parametreler için bilerek yapılmıştır. Gerçek bir null için `kNull` kullan.

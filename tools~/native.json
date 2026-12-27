@@ -1,11 +1,11 @@
 {
-  "tag": "v1.4.2",
+  "tag": "v1.5.0",
   "sha256": {
-    "ansekai-windows-x86_64.dll": "363076ca07735a966ff747192ccce20a44d7986a4060f34bbbe4231ed1f1aaf0",
-    "libansekai-android-arm64.so": "1f5d588a145bafd4de318b154f2bfdd1a0325f1e836874f8ebd9c7d56b5e5121",
-    "libansekai-ios-arm64.a": "f3e23b23d00e3404077c02266543cd77e6464e88d99a791ac64c96687a2092e4",
-    "libansekai-linux-arm64.so": "5ceaec5f0460a0c1543cd7fe65dc2884cb7249a35dc18c6645da12d466a34697",
-    "libansekai-linux-x86_64.so": "d1b73817c88ea6fbd4f23a0ca62765e4c23bf33f0e36e211f6df700957aceebd",
-    "libansekai-macos.dylib": "5f0477a1dbe74b18c16b7c4d288884807ad7ff68e3509564be7a3359353abf90"
+    "ansekai-windows-x86_64.dll": "4918fde6020d605d60586e94ff9bba3fb89aae644cb9147db4428f9a16aa6619",
+    "libansekai-android-arm64.so": "ef2dc5258659d21bfb3c43739e98491b4761e83a2a8712654abdc4be25b37d67",
+    "libansekai-ios-arm64.a": "b054c2f68097150b96e5f63c8fc90d7036abf14db6af448aacb7add986f1795b",
+    "libansekai-linux-arm64.so": "45bf86fb1f1649550dfcd028d7caf769d88a8890a9694c43523cc713d7b36888",
+    "libansekai-linux-x86_64.so": "98cc676c1629de01638329335f0f20bc27664cd56d00ec1b67a6cc0267122248",
+    "libansekai-macos.dylib": "777bd350b73fc9f835e5d0f42230d6ebfd375297b076c2520ef6dd07671af384"
   }
 }

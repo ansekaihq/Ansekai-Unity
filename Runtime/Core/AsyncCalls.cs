@@ -31,6 +31,21 @@ namespace ansekai
 
         public Task<AuthResult> upgrade_google_async(string id_token, CancellationToken cancel = default) => Calls.wait<AuthResult>(backend_, done => upgrade_google(id_token, done), cancel);
 
+        public Task<Reply<string>> forgot_password_async(string email, string language = null, CancellationToken cancel = default) =>
+            Calls.wait<Reply<string>>(backend_, done => forgot_password(email, done, language), cancel);
+
+        public Task<AuthResult> reset_password_async(string ticket, string code, string password, CancellationToken cancel = default) =>
+            Calls.wait<AuthResult>(backend_, done => reset_password(ticket, code, password, done), cancel);
+
+        public Task<Reply<string>> verify_email_async(string language = null, CancellationToken cancel = default) =>
+            Calls.wait<Reply<string>>(backend_, done => verify_email(done, language), cancel);
+
+        public Task<Reply<EmailChange>> change_email_async(string email, string password, string language = null, CancellationToken cancel = default) =>
+            Calls.wait<Reply<EmailChange>>(backend_, done => change_email(email, password, done, language), cancel);
+
+        public Task<AuthResult> confirm_email_async(string ticket, string code, string current_code = null, CancellationToken cancel = default) =>
+            Calls.wait<AuthResult>(backend_, done => confirm_email(ticket, code, done, current_code), cancel);
+
         public Task<AuthResult> logout_async(CancellationToken cancel = default) => Calls.wait<AuthResult>(backend_, done => logout(done), cancel);
 
         public Task<AuthResult> me_async(CancellationToken cancel = default) => Calls.wait<AuthResult>(backend_, done => me(done), cancel);

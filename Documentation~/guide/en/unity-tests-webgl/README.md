@@ -45,6 +45,7 @@ Nobody in the product calls this module. Its callers are CI, the release workflo
 | `Tests~/Core.Tests/ClientTests.cs` | Client, `poll()`, errors, dispose, cancel | [part 1](part-1.md#testscoretestsclienttestscs--the-client-and-its-call-machinery) |
 | `Tests~/Core.Tests/AsyncTests.cs` | The `Task` twins of every call | [part 1](part-1.md#testscoretestsasynctestscs--the-task-twins-of-every-call) |
 | `Tests~/Core.Tests/AuthTests.cs` | Register, login, guest, upgrade, saved session | [part 1](part-1.md#testscoretestsauthtestscs--sign-in-flows) |
+| `Tests~/Core.Tests/CodeTests.cs` | A forgotten password, a proven and a changed email | [part 1](part-1.md#testscoretestscodetestscs-codes-by-mail) |
 | `Tests~/Core.Tests/SessionTests.cs` | The file of a session, sessions in memory only | [part 1](part-1.md#testscoretestssessiontestscs--where-a-session-stays) |
 | `Tests~/Core.Tests/FakeServer.cs` | A small HTTP server for a test | [part 1](part-1.md#testscoretestsfakeservercs--a-server-of-a-test) |
 | `Tests~/Core.Tests/ModuleTests.cs` | Content, Data, Cache, Plugins, Realtime | [part 1](part-1.md#testscoretestsmoduletestscs--content-data-cache-plugins-realtime) |

@@ -52,7 +52,7 @@ Karşılaşacağın proje kelimeleri:
 | `Runtime/Core/SessionFile.cs` | Oturumun durduğu dosya, her sunucu ve oyun için ayrı | [bölüm 1](part-1.md#runtimecoresessionfilecs--oturumun-durduğu-dosya) |
 | `Runtime/Core/ErrorCodes.cs` | Hata kodu metinleri | [bölüm 1](part-1.md#runtimecoreerrorcodescs--hata-kodu-metinleri) |
 | `Runtime/Core/JsonValue.cs` | Küçük JSON ağacı, okuyucu ve yazıcı | [bölüm 1](part-1.md#runtimecorejsonvaluecs--küçük-bir-json-kütüphanesi) |
-| `Runtime/Core/Auth.cs` | Hesaplar, misafirler, Google, oturum olayları, giriş yapmış oyuncu | [bölüm 1](part-1.md#runtimecoreauthcs--hesaplar-ve-misafirler) |
+| `Runtime/Core/Auth.cs` | Hesaplar, misafirler, Google, mail ile gelen kodlar, oturum olayları, giriş yapmış oyuncu | [bölüm 1](part-1.md#runtimecoreauthcs--hesaplar-ve-misafirler) |
 | `Runtime/Core/Cache.cs` | Kaybolan değerler: sayaçlar, kilitler, kısa ömürlü ortak değerler | [bölüm 1](part-1.md#runtimecorecachecs--kaybolan-değerler) |
 | `Runtime/Core/Content.cs` | Dile göre metinler ve uzak yapılandırma | [bölüm 1](part-1.md#runtimecorecontentcs--metinler-ve-uzak-yapılandırma) |
 | `Runtime/Core/Data.cs` | Player Data: giriş yapmış oyuncunun kayıtları | [bölüm 1](part-1.md#runtimecoredatacs--player-data) |

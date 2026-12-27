@@ -61,7 +61,7 @@ If the call cannot start (the native function returns request 0), `begin` remove
 
 ### 2.2 Session events
 
-`AnsekaiClient` registers `auth.raise` as the session listener. The native library tells about `SignedIn`, `SignedOut`, `SessionEnded` (the server ended it: `not_signed_in` or `token_expired`) and `Upgraded` (a guest got an email or Google and stays the same player); `SessionReason` 1 to 4, numbers must match the native SDK. `on_session` in `NativeBackend` looks up the listener by token and calls it in `poll`; `Auth.on_session` fires; `Auth.player` is updated.
+`AnsekaiClient` registers `auth.raise` as the session listener. The native library tells about `SignedIn`, `SignedOut`, `SessionEnded` (the server ended it: `not_signed_in` or `token_expired`) and `Upgraded` (a guest got an email or Google, or the player proved or changed the email, and stays the same player); `SessionReason` 1 to 4, numbers must match the native SDK. `on_session` in `NativeBackend` looks up the listener by token and calls it in `poll`; `Auth.on_session` fires; `Auth.player` is updated.
 
 ### 2.3 A room
 

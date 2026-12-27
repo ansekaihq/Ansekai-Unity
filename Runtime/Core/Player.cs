@@ -8,10 +8,14 @@ namespace ansekai
         // Null for a guest
         public readonly string email;
 
-        public Player(string id, string email)
+        // Proved the email with a code, false from a server before 1.21
+        public readonly bool verified;
+
+        public Player(string id, string email, bool verified = false)
         {
             this.id = id;
             this.email = email;
+            this.verified = verified;
         }
 
         // A guest starts without an account, upgrade gives it an email and keeps its id and everything it saved
@@ -25,7 +29,7 @@ namespace ansekai
                 return null;
             }
 
-            return new Player(json.get("id").as_string(), json.get("email").as_string());
+            return new Player(json.get("id").as_string(), json.get("email").as_string(), json.get("verified").as_bool());
         }
     }
 }

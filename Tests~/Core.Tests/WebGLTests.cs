@@ -535,7 +535,60 @@ public class WebGLTests
 
     static long token_of(PageBridge page) => JsonValue.parse(page.asked.Last(line => line.StartsWith("call")).Substring(4))["token"].as_long();
 
-    static string result(long token) => "{\"t\":\"result\",\"token\":" + token + ",\"status\":200,\"body\":\"null\",\"protocol\":\"\",\"retryAfter\":0,\"error\":null}";
+    static string result(long token, string body = "null") =>
+        "{\"t\":\"result\",\"token\":" + token + ",\"status\":200,\"body\":" + JsonValue.of(body).to_json() + ",\"protocol\":\"\",\"retryAfter\":0,\"error\":null}";
+
+    // The five calls as the bridge gets them, and their answers as the game does
+    [Fact]
+    public void the_codes_by_mail_go_out_by_their_names_and_come_back_in_their_types()
+    {
+        var page = new PageBridge();
+        using var client = new AnsekaiClient(new WebGLBackend(page, new AnsekaiOptions { url = "http://127.0.0.1:1", game_key = "key" }));
+
+        // What was asked last, and its answer in the next poll
+        void answers(string method, string parameters, string body)
+        {
+            var asked = JsonValue.parse(page.asked.Last(line => line.StartsWith("call")).Substring(4));
+
+            Assert.Equal(method, asked["method"].as_string());
+            Assert.Equal(parameters, asked["params"].to_json());
+            page.events = "{\"events\":[" + result(asked["token"].as_long(), body) + "]}";
+            Assert.Equal(1, client.poll());
+        }
+
+        Reply<string> ticket = null;
+        Reply<EmailChange> change = null;
+        AuthResult ended = null;
+
+        client.auth.forgot_password("hero@example.com", reply => ticket = reply, "tr");
+        answers("auth.forgot", "{\"email\":\"hero@example.com\",\"locale\":\"tr\"}", "{\"ticket\":\"one\"}");
+        Assert.Equal("one", ticket.value);
+
+        client.auth.reset_password("one", "ABCD EFGH", "a new password", result => ended = result);
+        answers("auth.reset", "{\"ticket\":\"one\",\"code\":\"ABCD EFGH\",\"password\":\"a new password\"}", "{}");
+        Assert.True(ended.ok);
+        Assert.Null(ended.player);
+
+        client.auth.verify_email(reply => ticket = reply);
+        answers("auth.verify", "{}", "{\"ticket\":\"two\"}");
+        Assert.Equal("two", ticket.value);
+
+        client.auth.change_email("new@example.com", "a password", reply => change = reply);
+        answers("auth.email", "{\"email\":\"new@example.com\",\"password\":\"a password\"}", "{\"ticket\":\"three\",\"currentCode\":true}");
+        Assert.Equal("three", change.value.ticket);
+        Assert.True(change.value.current_code);
+
+        client.auth.confirm_email("two", "ABCD EFGH", result => ended = result);
+        answers("auth.confirm", "{\"ticket\":\"two\",\"code\":\"ABCD EFGH\"}", "{\"player\":{\"id\":\"p1\",\"email\":\"hero@example.com\",\"guest\":false,\"verified\":true}}");
+        Assert.True(ended.player.verified);
+
+        client.auth.confirm_email("three", "ABCD EFGH", result => ended = result, "JKLM NPQR");
+        answers("auth.confirm", "{\"ticket\":\"three\",\"code\":\"ABCD EFGH\",\"currentCode\":\"JKLM NPQR\"}", "{\"player\":{\"id\":\"p1\",\"email\":\"new@example.com\"}}");
+        Assert.Equal("new@example.com", ended.player.email);
+
+        // A server before 1.21 says nothing about it
+        Assert.False(ended.player.verified);
+    }
 
     [Fact]
     public void a_callback_may_close_its_client_in_a_browser_too()

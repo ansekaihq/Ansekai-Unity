@@ -333,13 +333,35 @@ Aynı e-postayı iki kez kaydetmek `ErrorCodes.kEmailTaken` verir ve oyuncu yokt
 #### `a_call_with_nobody_signed_in_is_told_so`
 Oturum yokken `auth.me`, SDK'nın kendisi tarafından yanıtlanır (sunucu çağrısı yok): `ok` true ve `player` null.
 
+### `Tests~/Core.Tests/CodeTests.cs`: mail ile gelen kodlar
+
+Her test, bir `FakeServer`'a karşı iki kez çalışır: native yolda ve WebGL yolunda. `Road`, client'ı ve arkasındakini tutar. SDK'sı mail ile gelen kodlardan önceki bir yol `unknown_method` der ve `needs_codes` testi orada atlar; yani bu nedenle atlanan bir test, `ANSEKAI_LIB` içinde eski bir kütüphane ya da `WebGL~/node_modules` içinde eski bir `@ansekai/web` olduğunu gösterir.
+
+#### `a_forgotten_password_is_set_anew_without_a_session`
+`forgot_password_async` ticket'ı verir, `reset_password_async` ok ile biter, sonrasında kimse oturum açmış değildir ve sunucu her alanı kendi adıyla almıştır.
+
+#### `a_proven_and_a_changed_email_change_the_player_and_keep_the_session`
+Girişten sonra `verify_email_async` ve `confirm_email_async`, `player.verified`'ı true yapar; `current_code` veren `change_email_async` ve iki kodla `confirm_email_async` e-postayı değiştirir. Olaylar, o anki oyuncuyla `SignedIn, Upgraded, Upgraded` olur.
+
+#### `what_goes_wrong_with_a_code_comes_by_its_name`
+`mail_off`, `wrong_code` ve `code_expired`; oyuncu olduğu gibi kalır.
+
+#### `a_code_for_nobody_is_refused_and_ends_no_session`
+Kimse oturum açmamışken `verify_email_async`, `change_email_async` ve `confirm_email_async` `not_signed_in` ile biter, `on_session` bir şey söylemez.
+
+#### `a_sign_in_over_an_old_session_is_a_sign_in_on_both_roads`
+Aynı oyuncu çıkış yapmadan iki kez giriş yapar, mail ile yeni parola aldıktan sonra olduğu gibi: olaylar `SignedIn, SignedIn` olur ve `verified` ikinci cevaptaki değerdir. Eski SDK'larla da çalışır.
+
+#### `a_client_that_closes_while_a_code_is_confirmed_hears_no_more_of_it`
+`confirm_email_async`'in cevabı client dispose edilirken gelir: `Task` iptal edilir ve arkasından olay gelmez.
+
 ### `Tests~/Core.Tests/SessionTests.cs` — oturumun durduğu yer
 
 Geçici bir klasörde `SessionFile`: başka bir sunucu ya da oyunun dosyası başkadır ve ad hiç değişmez, önceki sürümün `ansekai.json`'ını yalnızca ilk client alır, `forget` hiçbir şey bırakmaz. İki test bir `FakeServer`'a karşı misafir girişi yapar: `a_native_client_writes_no_session_in_memory_only` (kütüphane ister) ve `a_webgl_build_keeps_the_session_in_the_page_unless_it_is_memory_only` (node ister).
 
 ### `Tests~/Core.Tests/FakeServer.cs` — bir testin sunucusu
 
-`FakeServer(answer)`, `HttpListener` ile 127.0.0.1'in boş bir portunu dinler. `answer(path)` bir yolun JSON'unu verir, null 404 demektir; `asked` yolları sırayla tutar.
+`FakeServer(answer)`, `HttpListener` ile 127.0.0.1'in boş bir portunu dinler. `answer(path)` bir yolun JSON'unu verir, `{"error"` ile başlayan 400, null 404 demektir; `asked` yolları sırayla, `sent` her birinin son gövdesini tutar.
 
 ### `Tests~/Core.Tests/ModuleTests.cs` — Content, Data, Cache, Plugins, Realtime
 
@@ -462,6 +484,9 @@ Bir WebGL derlemesi her HTTP çağrısında kendine `unity-webgl` der ve oyun sa
 
 #### `PageBridge`, `a_callback_may_close_its_client_in_a_browser_too`
 Testin, kendisinden ne istendiğini yazan ve tek bir poll'un olaylarını veren `IWebBridge`'i. Üç olayın ilki client'ı kapatır: arkasındaki diğer cevap ve oturum değişikliği atılır, ve bir sonraki client sonuncunun hiçbir numarasını kullanmaz. Ne node ne sunucu ister.
+
+#### `the_codes_by_mail_go_out_by_their_names_and_come_back_in_their_types`
+Beş çağrı `PageBridge`'e karşı: köprünün aldığı metot ve parametreler, oyunun vermedikleri olmadan; oyunun geri aldığı ticket, `EmailChange` ya da oyuncu.
 
 ## Ayarlar, sabitler ve sınırlar
 
